@@ -1167,3 +1167,384 @@ if (document.readyState === "loading") {
   initializeReviewApplication();
 
 }
+
+/* ==========================================================
+   ISTOS MEDICAL
+   PDF REVIEW REPORT GENERATOR
+   Version 1.1
+   ========================================================== */
+
+function downloadReviewPDF() {
+
+  if (!currentDocuments) {
+
+    showMessage(
+      "Please upload quotation and PO documents first.",
+      "warning"
+    );
+
+    return;
+  }
+
+  const review = buildReviewRecord();
+
+  // Escape user-entered text before inserting into HTML.
+  function escapeHTML(value) {
+
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+  }
+
+  function display(value) {
+
+    const text = String(value ?? "").trim();
+
+    return escapeHTML(text || "Not specified");
+
+  }
+
+  function row(label, quotation, purchaseOrder) {
+
+    return `
+      <tr>
+        <th>${escapeHTML(label)}</th>
+        <td>${display(quotation)}</td>
+        <td>${display(purchaseOrder)}</td>
+      </tr>
+    `;
+
+  }
+
+  const quote = review.quotation;
+  const po = review.purchaseOrder;
+
+  const reportHTML = `
+    <!DOCTYPE html>
+    <html lang="en">
+
+    <head>
+
+      <meta charset="UTF-8">
+
+      <title>ISTOS Order Verification Report</title>
+
+      <style>
+
+        @page {
+          size: A4;
+          margin: 15mm;
+        }
+
+        body {
+          font-family: Arial, sans-serif;
+          color: #243047;
+          font-size: 11px;
+          line-height: 1.5;
+        }
+
+        .header {
+          border-bottom: 3px solid #7042a5;
+          padding-bottom: 15px;
+          margin-bottom: 22px;
+        }
+
+        .company {
+          color: #7042a5;
+          font-size: 22px;
+          font-weight: bold;
+        }
+
+        .subtitle {
+          color: #65738a;
+          font-size: 12px;
+        }
+
+        h2 {
+          font-size: 15px;
+          color: #17233b;
+          margin-top: 25px;
+        }
+
+        .meta {
+          background: #f5f1fa;
+          padding: 15px;
+          border-radius: 6px;
+          margin-bottom: 20px;
+        }
+
+        table {
+          width: 100%;
+          border-collapse: collapse;
+          table-layout: fixed;
+        }
+
+        th, td {
+          border: 1px solid #dce1eb;
+          padding: 9px;
+          text-align: left;
+          vertical-align: top;
+          overflow-wrap: anywhere;
+          white-space: pre-wrap;
+        }
+
+        thead th {
+          background: #7042a5;
+          color: white;
+        }
+
+        tbody th {
+          width: 22%;
+          background: #f4f2f8;
+        }
+
+        .notes {
+          padding: 15px;
+          background: #fff9e9;
+          border: 1px solid #ead9a5;
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+        }
+
+        .warning {
+          margin-top: 25px;
+          padding: 12px;
+          border: 1px solid #dc2626;
+          color: #991b1b;
+          font-weight: bold;
+        }
+
+        .footer {
+          margin-top: 30px;
+          font-size: 10px;
+          color: #65738a;
+        }
+
+        tr {
+          break-inside: avoid;
+        }
+
+        @media screen {
+          body {
+            max-width: 900px;
+            margin: 30px auto;
+          }
+        }
+
+      </style>
+
+    </head>
+
+    <body>
+
+      <div class="header">
+
+        <div class="company">
+          ISTOS MEDICAL PRIVATE LIMITED
+        </div>
+
+        <div class="subtitle">
+          Quotation vs Purchase Order Verification Report
+        </div>
+
+      </div>
+
+      <div class="meta">
+
+        <strong>Verification ID:</strong>
+        ${display(review.verificationId)}
+
+        <br>
+
+        <strong>Reviewed By:</strong>
+        ${display(review.reviewerName)}
+
+        <br>
+
+        <strong>Review Status:</strong>
+        ${display(review.reviewStatus)}
+
+        <br>
+
+        <strong>Generated On:</strong>
+        ${display(new Date().toLocaleString("en-IN"))}
+
+      </div>
+
+      <h2>1. Document Comparison</h2>
+
+      <table>
+
+        <thead>
+
+          <tr>
+            <th>Parameter</th>
+            <th>ISTOS Quotation</th>
+            <th>Customer PO / WO</th>
+          </tr>
+
+        </thead>
+
+        <tbody>
+
+          ${row(
+            "Document Number",
+            quote.quotationNumber,
+            po.poNumber
+          )}
+
+          ${row(
+            "Document Date",
+            quote.quotationDate,
+            po.poDate
+          )}
+
+          ${row(
+            "Customer",
+            quote.customerName,
+            po.customerName
+          )}
+
+          ${row(
+            "Billing Address",
+            quote.billingAddress,
+            po.billingAddress
+          )}
+
+          ${row(
+            "Kind Attention / Delivery Address",
+            quote.kindAttention,
+            po.deliveryAddress
+          )}
+
+          ${row(
+            "Equipment / Materials",
+            quote.materialDetails,
+            po.materialDetails
+          )}
+
+          ${row(
+            "Total Value Including GST",
+            quote.totalValue,
+            po.totalValue
+          )}
+
+          ${row(
+            "Discount",
+            quote.discount,
+            po.discount
+          )}
+
+          ${row(
+            "Payment Terms",
+            quote.paymentTerms,
+            po.paymentTerms
+          )}
+
+          ${row(
+            "Delivery Terms",
+            quote.deliveryTerms,
+            po.deliveryTerms
+          )}
+
+          ${row(
+            "Freight",
+            quote.freight,
+            po.freight
+          )}
+
+          ${row(
+            "Warranty",
+            quote.warranty,
+            po.warranty
+          )}
+
+          ${row(
+            "Installation & Training",
+            quote.installation,
+            po.installation
+          )}
+
+          ${row(
+            "Other Conditions",
+            quote.otherConditions,
+            po.otherConditions
+          )}
+
+        </tbody>
+
+      </table>
+
+      <h2>2. Reviewer Observations</h2>
+
+      <div class="notes">
+        ${display(review.observations.notes)}
+      </div>
+
+      <h2>3. Approval Status</h2>
+
+      <p>
+        <strong>Approval:</strong> NOT APPROVED
+      </p>
+
+      <p>
+        <strong>Dispatch Authorized:</strong> NO
+      </p>
+
+      <div class="warning">
+
+        INTERNAL REVIEW DRAFT ONLY
+
+        <br>
+
+        This document does not authorize dispatch.
+
+        Commercial differences must be reviewed
+        and approved by authorized ISTOS personnel.
+
+      </div>
+
+      <div class="footer">
+
+        ISTOS MEDICAL PRIVATE LIMITED
+
+        <br>
+
+        Generated from the ISTOS Order Verification System.
+
+      </div>
+
+    </body>
+
+    </html>
+  `;
+
+  // Open a temporary report window for printing.
+  const printWindow = window.open("", "_blank");
+
+  if (!printWindow) {
+
+    showMessage(
+      "Please allow pop-ups to generate the PDF report.",
+      "warning"
+    );
+
+    return;
+  }
+
+  printWindow.document.open();
+  printWindow.document.write(reportHTML);
+  printWindow.document.close();
+
+  printWindow.addEventListener("load", () => {
+
+    printWindow.focus();
+    printWindow.print();
+
+  }, { once: true });
+
+}
