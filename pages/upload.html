@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+  >
+
+  <title>
+    Upload Documents | ISTOS Order Verification
+  </title>
+
+  <meta
+    name="description"
+    content="Upload ISTOS quotation and customer purchase order for verification."
+  >
+
+  <!-- Google Fonts -->
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  >
+
+  <!-- Main CSS -->
+  <link
+    rel="stylesheet"
+    href="../css/main.css"
+  >
+
+</head>
+
+<body>
+
+
+  <!-- =====================================================
+       APPLICATION HEADER
+       ===================================================== -->
+
+  <header class="app-header">
+
+    <div class="header-container">
+
+      <div class="brand">
+
+        <div class="brand-logo">
+          <span>IM</span>
+        </div>
+
+        <div class="brand-text">
+
+          <h2>ISTOS MEDICAL</h2>
+
+          <p>
+            Order Verification & Dispatch Control
+          </p>
+
+        </div>
+
+      </div>
+
+      <div class="header-actions">
+
+        <a
+          href="../index.html"
+          class="secondary-button"
+        >
+          ← Dashboard
+        </a>
+
+      </div>
+
+    </div>
+
+  </header>
+
+
+  <!-- =====================================================
+       MAIN CONTENT
+       ===================================================== -->
+
+  <main class="main-container">
+
+
+    <!-- PAGE HEADING -->
+
+    <section class="page-heading">
+
+      <span class="page-badge">
+        STEP 01 · DOCUMENT UPLOAD
+      </span>
+
+      <h1>
+        Upload Order Documents
+      </h1>
+
+      <p>
+        Select the ISTOS quotation and the corresponding
+        customer purchase order or work order.
+      </p>
+
+    </section>
+
+
+    <!-- INFORMATION ALERT -->
+
+    <div class="alert alert-info">
+
+      <strong>Document Verification</strong>
+
+      <br>
+
+      Both documents are required to begin the
+      quotation-to-purchase-order review process.
+
+      <br>
+
+      <small>
+        Version 1.0 uses browser-based file selection.
+        Automatic PDF extraction and secure server storage
+        will be added in a later development phase.
+      </small>
+
+    </div>
+
+
+    <!-- =====================================================
+         DOCUMENT UPLOAD FORM
+         ===================================================== -->
+
+    <form
+      id="uploadForm"
+      novalidate
+    >
+
+
+      <div class="upload-grid">
+
+
+        <!-- ================================================
+             ISTOS QUOTATION
+             ================================================ -->
+
+        <section class="upload-card">
+
+          <span class="page-badge">
+            DOCUMENT A
+          </span>
+
+          <h3>
+            📄 ISTOS Quotation
+          </h3>
+
+          <p>
+            Select the quotation issued by
+            ISTOS MEDICAL PRIVATE LIMITED.
+          </p>
+
+
+          <div
+            class="upload-zone"
+            id="quotationDropZone"
+          >
+
+            <div class="upload-icon">
+              📤
+            </div>
+
+            <h4>
+              Select ISTOS Quotation
+            </h4>
+
+            <p>
+              Choose a PDF file from your computer
+              or mobile device.
+            </p>
+
+
+            <input
+              type="file"
+              id="quotationFile"
+              name="quotationFile"
+              class="file-input"
+              accept=".pdf,application/pdf"
+              required
+            >
+
+          </div>
+
+
+          <!-- FILE INFORMATION -->
+
+          <div
+            id="quotationFileDetails"
+            class="file-details"
+            style="display:none;"
+            aria-live="polite"
+          >
+
+            <strong>
+              Selected Quotation:
+            </strong>
+
+            <br>
+
+            <span id="quotationFileName"></span>
+
+            <br>
+
+            <span id="quotationFileSize"></span>
+
+          </div>
+
+
+        </section>
+
+
+        <!-- ================================================
+             CUSTOMER PURCHASE ORDER
+             ================================================ -->
+
+        <section class="upload-card">
+
+          <span class="page-badge">
+            DOCUMENT B
+          </span>
+
+          <h3>
+            📑 Customer Purchase Order
+          </h3>
+
+          <p>
+            Select the purchase order or work order
+            received from the customer.
+          </p>
+
+
+          <div
+            class="upload-zone"
+            id="poDropZone"
+          >
+
+            <div class="upload-icon">
+              📥
+            </div>
+
+            <h4>
+              Select Customer PO / WO
+            </h4>
+
+            <p>
+              Choose the final purchase order
+              issued by the customer.
+            </p>
+
+
+            <input
+              type="file"
+              id="poFile"
+              name="poFile"
+              class="file-input"
+              accept=".pdf,application/pdf"
+              required
+            >
+
+          </div>
+
+
+          <!-- FILE INFORMATION -->
+
+          <div
+            id="poFileDetails"
+            class="file-details"
+            style="display:none;"
+            aria-live="polite"
+          >
+
+            <strong>
+              Selected Purchase Order:
+            </strong>
+
+            <br>
+
+            <span id="poFileName"></span>
+
+            <br>
+
+            <span id="poFileSize"></span>
+
+          </div>
+
+
+        </section>
+
+
+      </div>
+
+
+      <!-- =================================================
+           DOCUMENT CHECKLIST
+           ================================================= -->
+
+      <section class="form-card">
+
+        <h3>
+          📋 Document Verification Checklist
+        </h3>
+
+        <p style="color:var(--text-secondary);font-size:13px;">
+
+          Before proceeding, confirm that the correct
+          documents have been selected.
+
+        </p>
+
+
+        <div class="form-group">
+
+          <label>
+
+            <input
+              type="checkbox"
+              id="quotationConfirmed"
+              required
+              style="width:auto;margin-right:8px;"
+            >
+
+            I confirm that Document A is the
+            ISTOS quotation issued to the customer.
+
+          </label>
+
+        </div>
+
+
+        <div class="form-group">
+
+          <label>
+
+            <input
+              type="checkbox"
+              id="poConfirmed"
+              required
+              style="width:auto;margin-right:8px;"
+            >
+
+            I confirm that Document B is the
+            customer's Purchase Order / Work Order.
+
+          </label>
+
+        </div>
+
+
+      </section>
+
+
+      <!-- =================================================
+           VALIDATION MESSAGE
+           ================================================= -->
+
+      <div
+        id="uploadMessage"
+        class="alert alert-warning"
+        role="status"
+        style="display:none;"
+      >
+      </div>
+
+
+      <!-- =================================================
+           FORM ACTIONS
+           ================================================= -->
+
+      <div class="form-actions">
+
+        <a
+          href="../index.html"
+          class="secondary-button"
+        >
+          Cancel
+        </a>
+
+
+        <button
+          type="submit"
+          id="continueButton"
+          class="action-button"
+        >
+          Continue to Review →
+        </button>
+
+      </div>
+
+
+    </form>
+
+
+    <!-- =====================================================
+         SYSTEM NOTE
+         ===================================================== -->
+
+    <div
+      class="alert alert-warning"
+      style="margin-top:30px;"
+    >
+
+      <strong>Important:</strong>
+
+      This is the first development version of
+      the ISTOS Order Verification System.
+
+      <br>
+
+      Selecting documents does not mean that
+      the order has been verified or approved.
+
+      <br>
+
+      Dispatch instructions must only be finalized
+      after the quotation, customer PO, and any
+      approved commercial variations have been reviewed.
+
+    </div>
+
+
+  </main>
+
+
+  <!-- =====================================================
+       FOOTER
+       ===================================================== -->
+
+  <footer class="app-footer">
+
+    <div class="footer-container">
+
+      <p>
+        © ISTOS MEDICAL PRIVATE LIMITED
+      </p>
+
+      <p>
+        Order Verification & Dispatch Control System
+      </p>
+
+    </div>
+
+  </footer>
+
+
+  <!-- =====================================================
+       JAVASCRIPT
+       ===================================================== -->
+
+  <script
+    type="module"
+    src="../js/modules/document-upload.js"
+  ></script>
+
+
+</body>
+
+</html>
