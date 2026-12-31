@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+  >
+
+  <title>
+    Review Documents | ISTOS Order Verification
+  </title>
+
+  <meta
+    name="description"
+    content="Review ISTOS quotations against customer purchase orders."
+  >
+
+  <!-- Google Fonts -->
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  >
+
+  <!-- Main CSS -->
+  <link
+    rel="stylesheet"
+    href="../css/main.css"
+  >
+
+</head>
+
+<body>
+
+  <!-- ==========================================
+       APPLICATION HEADER
+       ========================================== -->
+
+  <header class="app-header">
+
+    <div class="header-container">
+
+      <div class="brand">
+
+        <div class="brand-logo">
+          <span>IM</span>
+        </div>
+
+        <div class="brand-text">
+
+          <h2>ISTOS MEDICAL</h2>
+
+          <p>
+            Order Verification & Dispatch Control
+          </p>
+
+        </div>
+
+      </div>
+
+      <div class="header-actions">
+
+        <a
+          href="upload.html"
+          class="secondary-button"
+        >
+          ← Back to Upload
+        </a>
+
+      </div>
+
+    </div>
+
+  </header>
+
+
+  <!-- ==========================================
+       MAIN CONTENT
+       ========================================== -->
+
+  <main class="main-container">
+
+    <!-- PAGE HEADING -->
+
+    <section class="page-heading">
+
+      <span class="page-badge">
+        STEP 02 · DOCUMENT REVIEW
+      </span>
+
+      <h1>
+        Review Quotation & Purchase Order
+      </h1>
+
+      <p>
+        Examine the ISTOS quotation and customer purchase
+        order details before preparing the comparison.
+      </p>
+
+    </section>
+
+
+    <!-- ==========================================
+         VERIFICATION SESSION
+         ========================================== -->
+
+    <section class="form-card">
+
+      <h3>📁 Verification Session</h3>
+
+      <div class="form-grid">
+
+        <div class="form-group">
+
+          <label for="verificationId">
+            Verification Reference
+          </label>
+
+          <input
+            type="text"
+            id="verificationId"
+            class="form-control"
+            readonly
+          >
+
+        </div>
+
+        <div class="form-group">
+
+          <label for="verificationStatus">
+            Verification Status
+          </label>
+
+          <input
+            type="text"
+            id="verificationStatus"
+            class="form-control"
+            value="Pending Review"
+            readonly
+          >
+
+        </div>
+
+        <div class="form-group">
+
+          <label for="quotationFilename">
+            ISTOS Quotation File
+          </label>
+
+          <input
+            type="text"
+            id="quotationFilename"
+            class="form-control"
+            readonly
+          >
+
+        </div>
+
+        <div class="form-group">
+
+          <label for="poFilename">
+            Customer PO / WO File
+          </label>
+
+          <input
+            type="text"
+            id="poFilename"
+            class="form-control"
+            readonly
+          >
+
+        </div>
+
+      </div>
+
+    </section>
+
+
+    <!-- MANUAL REVIEW NOTICE -->
+
+    <div class="alert alert-warning">
+
+      <strong>Manual Review Mode</strong>
+
+      <p style="margin:8px 0 0;">
+
+        PDF information is not automatically extracted
+        in this version.
+
+        Enter the information appearing in both documents.
+        These details will form the basis for the future
+        quotation-versus-PO comparison engine.
+
+      </p>
+
+    </div>
+
+
+    <!-- ==========================================
+         DOCUMENT REVIEW FORM
+         ========================================== -->
+
+    <form id="reviewForm">
+
+      <div class="review-grid">
+
+
+        <!-- ======================================
+             DOCUMENT A: ISTOS QUOTATION
+             ====================================== -->
+
+        <section class="review-panel">
+
+          <div class="review-panel-header">
+
+            <span class="page-badge">
+              DOCUMENT A
+            </span>
+
+            <h3>📄 ISTOS Quotation</h3>
+
+            <p>
+              Details appearing in the quotation
+              issued by ISTOS MEDICAL.
+            </p>
+
+          </div>
+
+
+          <!-- QUOTATION NUMBER -->
+
+          <div class="form-group">
+
+            <label for="quoteNumber">
+              Quotation Number
+            </label>
+
+            <input
+              type="text"
+              id="quoteNumber"
+              name="quoteNumber"
+              class="form-control"
+              placeholder="IMPL-26-27-0164"
+            >
+
+          </div>
+
+
+          <!-- QUOTATION DATE -->
+
+          <div class="form-group">
+
+            <label for="quoteDate">
+              Quotation Date
+            </label>
+
+            <input
+              type="date"
+              id="quoteDate"
+              name="quoteDate"
+              class="form-control"
+            >
+
+          </div>
+
+
+          <!-- CUSTOMER NAME -->
+
+          <div class="form-group">
+
+            <label for="quoteCustomer">
+              Customer Name
+            </label>
+
+            <input
+              type="text"
+              id="quoteCustomer"
+              name="quoteCustomer"
+              class="form-control"
+              placeholder="Customer / Hospital Name"
+            >
+
+          </div>
+
+
+          <!-- CUSTOMER BILLING ADDRESS -->
+
+          <div class="form-group">
+
+            <label for="quoteAddress">
+              Customer Billing Address
+            </label>
+
+            <textarea
+              id="quoteAddress"
+              name="quoteAddress"
+              class="form-control"
+              rows="3"
+              placeholder="Billing address in quotation"
+            ></textarea>
+
+          </div>
+
+
+          <!-- KIND ATTENTION -->
+
+          <div class="form-group">
+
+            <label for="quoteAttention">
+              Kind Attention
+            </label>
+
+            <input
+              type="text"
+              id="quoteAttention"
+              name="quoteAttention"
+              class="form-control"
+              placeholder="Contact person"
+            >
+
+          </div>
+
+
+          <!-- MATERIAL DETAILS -->
+
+          <div class="form-group">
+
+            <label for="quoteItems">
+              Equipment / Material Details
+            </label>
+
+            <textarea
+              id="quoteItems"
+              name="quoteItems"
+              class="form-control"
+              rows="6"
+              placeholder="Enter equipment, model, material code and quantity"
+            ></textarea>
+
+          </div>
+
+
+          <!-- QUOTATION VALUE -->
+
+          <div class="form-group">
+
+            <label for="quoteTotal">
+              Total Quotation Value (Including GST)
+            </label>
+
+            <input
+              type="number"
+              id="quoteTotal"
+              name="quoteTotal"
+              class="form-control"
+              min="0"
+              step="0.01"
+              placeholder="Amount in INR"
+            >
+
+          </div>
+
+
+          <!-- DISCOUNT -->
+
+          <div class="form-group">
+
+            <label for="quoteDiscount">
+              Discount / Special Discount
+            </label>
+
+            <input
+              type="text"
+              id="quoteDiscount"
+              name="quoteDiscount"
+              class="form-control"
+              placeholder="Discount details"
+            >
+
+          </div>
+
+
+          <!-- PAYMENT TERMS -->
+
+          <div class="form-group">
+
+            <label for="quotePayment">
+              Payment Terms
+            </label>
+
+            <textarea
+              id="quotePayment"
+              name="quotePayment"
+              class="form-control"
+              rows="3"
+              placeholder="Payment conditions"
+            ></textarea>
+
+          </div>
+
+
+          <!-- DELIVERY TERMS -->
+
+          <div class="form-group">
+
+            <label for="quoteDelivery">
+              Delivery Terms
+            </label>
+
+            <textarea
+              id="quoteDelivery"
+              name="quoteDelivery"
+              class="form-control"
+              rows="3"
+              placeholder="Delivery period and conditions"
+            ></textarea>
+
+          </div>
+
+
+          <!-- FREIGHT -->
+
+          <div class="form-group">
+
+            <label for="quoteFreight">
+              Freight / Transportation
+            </label>
+
+            <input
+              type="text"
+              id="quoteFreight"
+              name="quoteFreight"
+              class="form-control"
+              placeholder="Included / Extra / FOR"
+            >
+
+          </div>
+
+
+          <!-- WARRANTY -->
+
+          <div class="form-group">
+
+            <label for="quoteWarranty">
+              Warranty Conditions
+            </label>
+
+            <textarea
+              id="quoteWarranty"
+              name="quoteWarranty"
+              class="form-control"
+              rows="3"
+            ></textarea>
+
+          </div>
+
+
+          <!-- INSTALLATION -->
+
+          <div class="form-group">
+
+            <label for="quoteInstallation">
+              Installation & Training
+            </label>
+
+            <textarea
+              id="quoteInstallation"
+              name="quoteInstallation"
+              class="form-control"
+              rows="3"
+            ></textarea>
+
+          </div>
+
+
+          <!-- OTHER TERMS -->
+
+          <div class="form-group">
+
+            <label for="quoteConditions">
+              Other Terms & Conditions
+            </label>
+
+            <textarea
+              id="quoteConditions"
+              name="quoteConditions"
+              class="form-control"
+              rows="5"
+              placeholder="Additional quotation conditions"
+            ></textarea>
+
+          </div>
+
+        </section>
+
+
+
+        <!-- ======================================
+             DOCUMENT B: CUSTOMER PO
+             ====================================== -->
+
+        <section class="review-panel">
+
+          <div class="review-panel-header">
+
+            <span class="page-badge">
+              DOCUMENT B
+            </span>
+
+            <h3>📑 Customer Purchase Order</h3>
+
+            <p>
+              Material and commercial details
+              appearing in the customer's PO / WO.
+            </p>
+
+          </div>
+
+
+          <!-- PO NUMBER -->
+
+          <div class="form-group">
+
+            <label for="poNumber">
+              Purchase Order Number
+            </label>
+
+            <input
+              type="text"
+              id="poNumber"
+              name="poNumber"
+              class="form-control"
+              placeholder="Customer PO / WO reference"
+            >
+
+          </div>
+
+
+          <!-- PO DATE -->
+
+          <div class="form-group">
+
+            <label for="poDate">
+              Purchase Order Date
+            </label>
+
+            <input
+              type="date"
+              id="poDate"
+              name="poDate"
+              class="form-control"
+            >
+
+          </div>
+
+
+          <!-- CUSTOMER NAME -->
+
+          <div class="form-group">
+
+            <label for="poCustomer">
+              Customer Name
+            </label>
+
+            <input
+              type="text"
+              id="poCustomer"
+              name="poCustomer"
+              class="form-control"
+            >
+
+          </div>
+
+
+          <!-- BILLING ADDRESS -->
+
+          <div class="form-group">
+
+            <label for="poAddress">
+              Billing Address
+            </label>
+
+            <textarea
+              id="poAddress"
+              name="poAddress"
+              class="form-control"
+              rows="3"
+            ></textarea>
+
+          </div>
+
+
+          <!-- DELIVERY ADDRESS -->
+
+          <div class="form-group">
+
+            <label for="poDeliveryAddress">
+              Delivery / Shipping Address
+            </label>
+
+            <textarea
+              id="poDeliveryAddress"
+              name="poDeliveryAddress"
+              class="form-control"
+              rows="3"
+            ></textarea>
+
+          </div>
+
+
+          <!-- MATERIAL DETAILS -->
+
+          <div class="form-group">
+
+            <label for="poItems">
+              Equipment / Material Details
+            </label>
+
+            <textarea
+              id="poItems"
+              name="poItems"
+              class="form-control"
+              rows="6"
+              placeholder="Enter equipment, model, material code and quantity"
+            ></textarea>
+
+          </div>
+
+
+          <!-- PO VALUE -->
+
+          <div class="form-group">
+
+            <label for="poTotal">
+              Total PO Value (Including GST)
+            </label>
+
+            <input
+              type="number"
+              id="poTotal"
+              name="poTotal"
+              class="form-control"
+              min="0"
+              step="0.01"
+              placeholder="Amount in INR"
+            >
+
+          </div>
+
+
+          <!-- DISCOUNT -->
+
+          <div class="form-group">
+
+            <label for="poDiscount">
+              Discount / Negotiated Price
+            </label>
+
+            <input
+              type="text"
+              id="poDiscount"
+              name="poDiscount"
+              class="form-control"
+            >
+
+          </div>
+
+
+          <!-- PAYMENT TERMS -->
+
+          <div class="form-group">
+
+            <label for="poPayment">
+              Payment Terms
+            </label>
+
+            <textarea
+              id="poPayment"
+              name="poPayment"
+              class="form-control"
+              rows="3"
+            ></textarea>
+
+          </div>
+
+
+          <!-- DELIVERY TERMS -->
+
+          <div class="form-group">
+
+            <label for="poDelivery">
+              Delivery Terms
+            </label>
+
+            <textarea
+              id="poDelivery"
+              name="poDelivery"
+              class="form-control"
+              rows="3"
+            ></textarea>
+
+          </div>
+
+
+          <!-- FREIGHT -->
+
+          <div class="form-group">
+
+            <label for="poFreight">
+              Freight / Transportation
+            </label>
+
+            <input
+              type="text"
+              id="poFreight"
+              name="poFreight"
+              class="form-control"
+            >
+
+          </div>
+
+
+          <!-- WARRANTY -->
+
+          <div class="form-group">
+
+            <label for="poWarranty">
+              Warranty Conditions
+            </label>
+
+            <textarea
+              id="poWarranty"
+              name="poWarranty"
+              class="form-control"
+              rows="3"
+            ></textarea>
+
+          </div>
+
+
+          <!-- INSTALLATION -->
+
+          <div class="form-group">
+
+            <label for="poInstallation">
+              Installation & Training
+            </label>
+
+            <textarea
+              id="poInstallation"
+              name="poInstallation"
+              class="form-control"
+              rows="3"
+            ></textarea>
+
+          </div>
+
+
+          <!-- SPECIAL CONDITIONS -->
+
+          <div class="form-group">
+
+            <label for="poConditions">
+              Additional PO Conditions
+            </label>
+
+            <textarea
+              id="poConditions"
+              name="poConditions"
+              class="form-control"
+              rows="5"
+              placeholder="Special terms and conditions"
+            ></textarea>
+
+          </div>
+
+        </section>
+
+      </div>
+
+
+
+      <!-- ==========================================
+           REVIEWER OBSERVATIONS
+           ========================================== -->
+
+      <section class="form-card">
+
+        <h3>📝 Reviewer Observations</h3>
+
+
+        <div class="form-group">
+
+          <label for="reviewerName">
+            Reviewed By
+          </label>
+
+          <input
+            type="text"
+            id="reviewerName"
+            name="reviewerName"
+            class="form-control"
+            placeholder="Reviewer name"
+          >
+
+        </div>
+
+
+        <div class="form-group">
+
+          <label for="reviewNotes">
+            Observations / Discrepancies
+          </label>
+
+          <textarea
+            id="reviewNotes"
+            name="reviewNotes"
+            class="form-control"
+            rows="5"
+            placeholder="Record differences, missing information, or conditions requiring clarification"
+          ></textarea>
+
+        </div>
+
+
+        <div class="form-group">
+
+          <label for="reviewStatus">
+            Review Status
+          </label>
+
+          <select
+            id="reviewStatus"
+            name="reviewStatus"
+            class="form-control"
+          >
+
+            <option value="Draft">
+              Draft
+            </option>
+
+            <option value="Under Review">
+              Under Review
+            </option>
+
+            <option value="Clarification Required">
+              Clarification Required
+            </option>
+
+          </select>
+
+        </div>
+
+
+        <!-- ACTION BUTTONS -->
+
+        <div class="form-actions">
+
+          <a
+            href="upload.html"
+            class="secondary-button"
+          >
+            ← Back
+          </a>
+
+          <button
+            type="button"
+            id="saveReviewButton"
+            class="action-button"
+          >
+            💾 Save Review Draft
+          </button>
+
+          <button
+            type="button"
+            id="downloadReviewButton"
+            class="secondary-button"
+          >
+            ⬇ Download Review Data
+          </button>
+
+        </div>
+
+
+        <!-- STATUS MESSAGE -->
+
+        <div
+          id="reviewMessage"
+          class="alert alert-info"
+          role="status"
+          aria-live="polite"
+          style="display:none;margin-top:20px;"
+        ></div>
+
+      </section>
+
+    </form>
+
+
+    <!-- ==========================================
+         DISPATCH CONTROL NOTICE
+         ========================================== -->
+
+    <div class="alert alert-warning">
+
+      <strong>Dispatch Control Notice</strong>
+
+      <p style="margin:8px 0 0;">
+
+        Information recorded on this screen is for
+        document review purposes only.
+
+        A purchase order must not be treated as
+        automatically accepted merely because
+        its terms have been entered into this system.
+
+        Any variation from the ISTOS quotation must
+        be reviewed and expressly approved by authorized
+        personnel before dispatch.
+
+      </p>
+
+    </div>
+
+  </main>
+
+
+  <!-- ==========================================
+       FOOTER
+       ========================================== -->
+
+  <footer class="app-footer">
+
+    <div class="footer-container">
+
+      <p>
+        © ISTOS MEDICAL PRIVATE LIMITED
+      </p>
+
+      <p>
+        Order Verification & Dispatch Control System
+      </p>
+
+    </div>
+
+  </footer>
+
+
+  <!-- ==========================================
+       JAVASCRIPT
+       ========================================== -->
+
+  <script
+    type="module"
+    src="../js/app.js"
+  ></script>
+
+</body>
+
+</html>
