@@ -1548,3 +1548,19 @@ function downloadReviewPDF() {
   }, { once: true });
 
 }
+
+/* ==========================================================
+   PDF DOWNLOAD BUTTON
+   ========================================================== */
+
+const downloadPDFButton =
+  document.getElementById("downloadPDFButton");
+
+if (downloadPDFButton) {
+
+  downloadPDFButton.addEventListener(
+    "click",
+    downloadReviewPDF
+  );
+
+}
