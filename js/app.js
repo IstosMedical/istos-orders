@@ -1,45 +1,23 @@
-/* ==========================================================
-   ISTOS MEDICAL
-   ORDER VERIFICATION SYSTEM
-
-   File: js/app.js
-   Version: 2.0
-   ========================================================== */
+/* ISTOS Order Verification v2.1
+   Review, Firebase Save, JSON and PDF Export */
 
 "use strict";
 
-import {
-  auth,
-  waitForAuth,
-  loginWithGoogle,
-  logout,
-  saveOrder
-} from "./firebase.js";
-
-/* CONFIGURATION */
+import { saveOrder } from "./firebase.js";
 
 const CONFIG = {
   DOCUMENT_KEY: "istosOrderDocuments",
   REVIEW_KEY: "istosOrderReviewDraft",
-  HISTORY_KEY: "istosOrderHistory",
-  VERSION: "2.0"
+  HISTORY_KEY: "istosOrderHistory"
 };
 
-/* DOM */
-
-const byId = (id) => document.getElementById(id);
+const byId = id => document.getElementById(id);
 
 const form = byId("reviewForm");
 const messageBox = byId("reviewMessage");
 
-let currentDocuments = null;
-let currentReview = null;
+let documents = null;
 let dirty = false;
-let initialized = false;
-
-/* ==========================================================
-   UTILITIES
-   ========================================================== */
 
 function parseJSON(text, fallback = null) {
   try {
@@ -49,7 +27,7 @@ function parseJSON(text, fallback = null) {
   }
 }
 
-function showMessage(text, type = "info") {
+function message(text, type = "info") {
   if (!messageBox) return;
 
   messageBox.textContent = text;
@@ -66,124 +44,14 @@ function escapeHTML(value) {
     .replace(/'/g, "&#39;");
 }
 
-function dateString() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function downloadFile(data, filename) {
-  const blob = new Blob(
-    [JSON.stringify(data, null, 2)],
-    { type: "application/json" }
-  );
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-
-  link.href = url;
-  link.download = filename;
-
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-/* ==========================================================
-   AUTHENTICATION BAR
-   ========================================================== */
-
-function createAuthBar() {
-  const container = document.createElement("div");
-
-  container.className = "form-card";
-  container.style.marginBottom = "20px";
-
-  const status = document.createElement("p");
-  status.style.marginBottom = "12px";
-
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "action-button";
-
-  container.append(status, button);
-
-  form?.before(container);
-
-  function update() {
-    const user = auth.currentUser;
-
-    status.textContent = user
-      ? `Connected: ${user.email}`
-      : "Connect your authorized Google account to save shared records.";
-
-    button.textContent = user
-      ? "Disconnect Google"
-      : "Continue with Google";
-  }
-
-  button.addEventListener("click", async () => {
-    try {
-      if (auth.currentUser) {
-        await logout();
-      } else {
-        await loginWithGoogle();
-      }
-
-      update();
-    } catch (error) {
-      showMessage(error.message, "danger");
-    }
-  });
-
-  return update;
-}
-
-/* ==========================================================
-   LOAD SESSION
-   ========================================================== */
-
-function loadSession() {
-  currentDocuments = parseJSON(
-    sessionStorage.getItem(CONFIG.DOCUMENT_KEY)
-  );
-
-  if (
-    !currentDocuments?.quotation ||
-    !currentDocuments?.purchaseOrder
-  ) {
-    return false;
-  }
-
-  byId("verificationId").value =
-    currentDocuments.verificationId ||
-    `ISTOS-VERIFY-${Date.now()}`;
-
-  byId("verificationStatus").value = "Pending Review";
-
-  byId("quotationFilename").value =
-    currentDocuments.quotation.filename || "";
-
-  byId("poFilename").value =
-    currentDocuments.purchaseOrder.filename || "";
-
-  return true;
-}
-
-/* ==========================================================
-   FORM DATA
-   ========================================================== */
-
 function captureFields() {
   const data = {};
 
-  form.querySelectorAll("[name]").forEach((field) => {
+  form.querySelectorAll("[name]").forEach(field => {
     if (field.type === "checkbox") {
       data[field.name] = field.checked;
     } else if (field.type === "radio") {
-      if (field.checked) {
-        data[field.name] = field.value;
-      }
+      if (field.checked) data[field.name] = field.value;
     } else {
       data[field.name] = field.value.trim();
     }
@@ -195,7 +63,6 @@ function captureFields() {
 function restoreFields(data) {
   Object.entries(data || {}).forEach(([name, value]) => {
     const field = form.elements.namedItem(name);
-
     if (!field) return;
 
     if (field.type === "checkbox") {
@@ -247,35 +114,27 @@ function recordToFields(record) {
   };
 }
 
-/* ==========================================================
-   BUILD REVIEW RECORD
-   ========================================================== */
-
 function buildRecord() {
   const d = captureFields();
 
   return {
     application: "ISTOS Order Verification System",
-    version: CONFIG.VERSION,
-
+    version: "2.1",
     verificationId: byId("verificationId").value,
-
     recordType: "Quotation vs Purchase Order Review",
-
     approvalStatus: "NOT APPROVED",
     dispatchAuthorized: false,
-
     reviewMode: "MANUAL",
     savedAt: new Date().toISOString(),
 
     documents: {
       quotation: {
-        filename: currentDocuments.quotation.filename || "",
-        fileSize: currentDocuments.quotation.fileSize || 0
+        filename: documents.quotation.filename || "",
+        fileSize: documents.quotation.fileSize || 0
       },
       purchaseOrder: {
-        filename: currentDocuments.purchaseOrder.filename || "",
-        fileSize: currentDocuments.purchaseOrder.fileSize || 0
+        filename: documents.purchaseOrder.filename || "",
+        fileSize: documents.purchaseOrder.fileSize || 0
       }
     },
 
@@ -326,30 +185,20 @@ function buildRecord() {
   };
 }
 
-/* ==========================================================
-   LOCAL BACKUP
-   ========================================================== */
-
 function saveLocalBackup(record) {
   try {
     const history = parseJSON(
-      localStorage.getItem(CONFIG.HISTORY_KEY),
-      []
+      localStorage.getItem(CONFIG.HISTORY_KEY), []
     );
 
-    if (!Array.isArray(history)) {
-      throw new Error("Invalid local history.");
-    }
+    if (!Array.isArray(history)) return false;
 
     const index = history.findIndex(
-      (item) => item.verificationId === record.verificationId
+      item => item.verificationId === record.verificationId
     );
 
-    if (index >= 0) {
-      history[index] = record;
-    } else {
-      history.push(record);
-    }
+    if (index >= 0) history[index] = record;
+    else history.push(record);
 
     localStorage.setItem(
       CONFIG.HISTORY_KEY,
@@ -358,37 +207,27 @@ function saveLocalBackup(record) {
 
     return true;
   } catch (error) {
-    console.error("Local backup failed:", error);
+    console.warn("Local backup failed:", error);
     return false;
   }
 }
 
-/* ==========================================================
-   SAVE REVIEW
-   ========================================================== */
-
 async function saveReview() {
-  if (!currentDocuments) {
-    showMessage("Please upload both documents first.", "warning");
+  if (!documents) {
+    message("Please upload both documents first.", "warning");
     return;
   }
 
   const button = byId("saveReviewButton");
-  const record = buildRecord();
-
   button.disabled = true;
-  button.textContent = "Saving...";
+  button.textContent = "Saving to Firebase...";
 
   try {
-    if (!auth.currentUser) {
-      throw new Error(
-        "Connect your authorized Google account before saving."
-      );
-    }
+    const record = buildRecord();
 
     await saveOrder(record);
 
-    const backupSaved = saveLocalBackup(record);
+    const localSaved = saveLocalBackup(record);
 
     try {
       sessionStorage.setItem(
@@ -396,88 +235,67 @@ async function saveReview() {
         JSON.stringify(record)
       );
     } catch (error) {
-      console.warn("Session backup unavailable:", error);
+      console.warn("Session backup failed:", error);
     }
 
-    currentReview = record;
     dirty = false;
 
-    showMessage(
-      backupSaved
-        ? "Review saved to Firebase and local history successfully."
-        : "Review saved to Firebase. Local backup was unavailable.",
+    message(
+      localSaved
+        ? "Review saved to shared Firebase history and local backup."
+        : "Review saved to Firebase. Local backup unavailable.",
       "success"
     );
 
   } catch (error) {
-    console.error("Firebase save failed:", error);
+    console.error(error);
 
-    showMessage(
-      `Shared save failed: ${error.message}. ` +
-      "The review has not been confirmed as saved to Firebase.",
+    message(
+      `Firebase save failed: ${error.message}`,
       "danger"
     );
-
   } finally {
     button.disabled = false;
     button.textContent = "💾 Save Review Draft";
   }
 }
 
-/* ==========================================================
-   RESTORE SAVED RECORD
-   ========================================================== */
-
-function restoreDraft() {
-  const record = parseJSON(
-    sessionStorage.getItem(CONFIG.REVIEW_KEY)
-  );
-
-  if (
-    !record ||
-    record.verificationId !== byId("verificationId").value
-  ) {
-    return false;
-  }
-
-  restoreFields(
-    record.rawFormData || recordToFields(record)
-  );
-
-  currentReview = record;
-  return true;
-}
-
-/* ==========================================================
-   JSON EXPORT
-   ========================================================== */
-
 function downloadJSON() {
-  if (!currentDocuments) {
-    showMessage("No review session available.", "warning");
+  if (!documents) {
+    message("No review session found.", "warning");
     return;
   }
 
   const record = buildRecord();
 
-  downloadFile(
+  downloadObject(
     record,
-    `ISTOS-Review-${record.verificationId}-${dateString()}.json`
-  );
-
-  showMessage(
-    "JSON downloaded. This remains an unapproved review.",
-    "success"
+    `ISTOS-Review-${record.verificationId}.json`
   );
 }
 
-/* ==========================================================
-   PDF REPORT
-   ========================================================== */
+function downloadObject(data, filename) {
+  const blob = new Blob(
+    [JSON.stringify(data, null, 2)],
+    { type: "application/json" }
+  );
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = filename;
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 function downloadPDF() {
-  if (!currentDocuments) {
-    showMessage("No review session available.", "warning");
+  if (!documents) {
+    message("No review session found.", "warning");
     return;
   }
 
@@ -490,8 +308,8 @@ function downloadPDF() {
     ["Document Date", q.quotationDate, p.poDate],
     ["Customer", q.customerName, p.customerName],
     ["Billing Address", q.billingAddress, p.billingAddress],
-    ["Attention / Delivery Address", q.kindAttention, p.deliveryAddress],
-    ["Equipment / Materials", q.materialDetails, p.materialDetails],
+    ["Attention / Shipping Address", q.kindAttention, p.deliveryAddress],
+    ["Materials", q.materialDetails, p.materialDetails],
     ["Total Including GST", q.totalValue, p.totalValue],
     ["Discount", q.discount, p.discount],
     ["Payment", q.paymentTerms, p.paymentTerms],
@@ -516,27 +334,21 @@ function downloadPDF() {
 <head>
 <meta charset="UTF-8">
 <title>ISTOS Order Review</title>
-
 <style>
 @page { size: A4; margin: 15mm; }
-
 body {
   font-family: Arial, sans-serif;
-  font-size: 11px;
   color: #243047;
+  font-size: 11px;
   line-height: 1.5;
 }
-
 h1 { color: #7042a5; font-size: 22px; }
-
 h2 { margin-top: 25px; font-size: 15px; }
-
 table {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
 }
-
 th, td {
   border: 1px solid #dce1eb;
   padding: 9px;
@@ -545,47 +357,35 @@ th, td {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-
-thead th {
-  background: #7042a5;
-  color: white;
-}
-
+thead th { background: #7042a5; color: white; }
 tbody th { background: #f4f2f8; }
-
 tr { break-inside: avoid; }
-
 .notes {
   padding: 15px;
   background: #fff9e9;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-
 .warning {
-  margin-top: 25px;
   padding: 15px;
+  margin-top: 25px;
   border: 1px solid #dc2626;
   color: #991b1b;
   font-weight: bold;
 }
 </style>
 </head>
-
 <body>
 
 <h1>ISTOS MEDICAL PRIVATE LIMITED</h1>
-
 <p>Quotation vs Purchase Order Review Report</p>
 
 <p>
 <strong>Verification ID:</strong>
-${escapeHTML(record.verificationId)}
-<br>
+${escapeHTML(record.verificationId)}<br>
 <strong>Reviewed By:</strong>
-${escapeHTML(record.reviewerName)}
-<br>
-<strong>Review Status:</strong>
+${escapeHTML(record.reviewerName)}<br>
+<strong>Status:</strong>
 ${escapeHTML(record.reviewStatus)}
 </p>
 
@@ -603,13 +403,11 @@ ${escapeHTML(record.reviewStatus)}
 </table>
 
 <h2>2. Reviewer Observations</h2>
-
 <div class="notes">
 ${escapeHTML(record.observations.notes)}
 </div>
 
 <h2>3. Approval Status</h2>
-
 <p>Approval: NOT APPROVED</p>
 <p>Dispatch Authorized: NO</p>
 
@@ -624,7 +422,7 @@ This document does not authorize dispatch.
   const printWindow = window.open("", "_blank");
 
   if (!printWindow) {
-    showMessage("Please allow pop-ups.", "warning");
+    message("Please allow pop-ups for PDF printing.", "warning");
     return;
   }
 
@@ -632,46 +430,63 @@ This document does not authorize dispatch.
   printWindow.document.write(html);
   printWindow.document.close();
 
-  printWindow.addEventListener(
-    "load",
-    () => {
-      printWindow.focus();
-      printWindow.print();
-    },
-    { once: true }
-  );
+  const printReport = () => {
+    printWindow.focus();
+    printWindow.print();
+  };
+
+  if (printWindow.document.readyState === "complete") {
+    printReport();
+  } else {
+    printWindow.addEventListener(
+      "load",
+      printReport,
+      { once: true }
+    );
+  }
 }
 
-/* ==========================================================
-   INITIALIZATION
-   ========================================================== */
+function initialize() {
+  if (!form) return;
 
-async function initialize() {
-  if (!form || initialized) return;
+  documents = parseJSON(
+    sessionStorage.getItem(CONFIG.DOCUMENT_KEY)
+  );
 
-  initialized = true;
-
-  const updateAuthBar = createAuthBar();
-
-  await waitForAuth();
-  updateAuthBar();
-
-  const sessionExists = loadSession();
-
-  if (sessionExists) {
-    const restored = restoreDraft();
-
-    if (restored) {
-      showMessage("Previous review restored.", "info");
-    }
-  } else {
-    showMessage(
-      "No upload session found. Open Order History or upload documents.",
+  if (!documents?.quotation || !documents?.purchaseOrder) {
+    message(
+      "No upload session found. Open a saved record from Order History or upload documents.",
       "warning"
+    );
+    return;
+  }
+
+  byId("verificationId").value =
+    documents.verificationId ||
+    `ISTOS-VERIFY-${Date.now()}`;
+
+  byId("verificationStatus").value = "Pending Review";
+
+  byId("quotationFilename").value =
+    documents.quotation.filename || "";
+
+  byId("poFilename").value =
+    documents.purchaseOrder.filename || "";
+
+  const saved = parseJSON(
+    sessionStorage.getItem(CONFIG.REVIEW_KEY)
+  );
+
+  if (
+    saved &&
+    saved.verificationId === byId("verificationId").value
+  ) {
+    restoreFields(
+      saved.rawFormData || recordToFields(saved)
     );
   }
 
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", event => {
     event.preventDefault();
   });
 
@@ -684,22 +499,19 @@ async function initialize() {
   });
 
   byId("saveReviewButton")?.addEventListener(
-    "click",
-    saveReview
+    "click", saveReview
   );
 
   byId("downloadReviewButton")?.addEventListener(
-    "click",
-    downloadJSON
+    "click", downloadJSON
   );
 
   byId("downloadPDFButton")?.addEventListener(
-    "click",
-    downloadPDF
+    "click", downloadPDF
   );
 }
 
-window.addEventListener("beforeunload", (event) => {
+window.addEventListener("beforeunload", event => {
   if (!dirty) return;
 
   event.preventDefault();
