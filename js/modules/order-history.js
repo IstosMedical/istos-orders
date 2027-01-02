@@ -1,18 +1,9 @@
-/* ==========================================================
-   ISTOS MEDICAL
-   SHARED ORDER HISTORY
-
-   File: js/modules/order-history.js
-   Version: 2.0
-   ========================================================== */
+/* ISTOS Order Verification v2.1
+   Shared Firestore Order History - No Login */
 
 "use strict";
 
 import {
-  auth,
-  waitForAuth,
-  loginWithGoogle,
-  logout,
   saveOrder,
   getAllOrders,
   removeOrder
@@ -25,9 +16,9 @@ const CONFIG = {
   MAX_IMPORT_SIZE: 5 * 1024 * 1024
 };
 
-const byId = (id) => document.getElementById(id);
+const byId = id => document.getElementById(id);
 
-const elements = {
+const el = {
   table: byId("historyTableBody"),
   empty: byId("historyEmpty"),
   search: byId("historySearch"),
@@ -46,19 +37,7 @@ const elements = {
 };
 
 let records = [];
-let loadedFromFirebase = false;
-
-/* ==========================================================
-   UTILITIES
-   ========================================================== */
-
-function showMessage(text, type = "info") {
-  if (!elements.message) return;
-
-  elements.message.textContent = text;
-  elements.message.className = `alert alert-${type}`;
-  elements.message.style.display = "block";
-}
+let sharedLoaded = false;
 
 function parseJSON(text, fallback = null) {
   try {
@@ -66,6 +45,60 @@ function parseJSON(text, fallback = null) {
   } catch {
     return fallback;
   }
+}
+
+function message(text, type = "info") {
+  if (!el.message) return;
+
+  el.message.textContent = text;
+  el.message.className = `alert alert-${type}`;
+  el.message.style.display = "block";
+}
+
+function localHistory() {
+  try {
+    const data = parseJSON(
+      localStorage.getItem(CONFIG.HISTORY_KEY), []
+    );
+
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+function validRecord(record) {
+  return Boolean(
+    record &&
+    typeof record === "object" &&
+    !Array.isArray(record) &&
+    typeof record.verificationId === "string" &&
+    /^ISTOS-VERIFY-[A-Za-z0-9_-]+$/.test(
+      record.verificationId
+    ) &&
+    record.quotation &&
+    record.purchaseOrder
+  );
+}
+
+function safeRecord(record) {
+  return {
+    ...record,
+    approvalStatus: "NOT APPROVED",
+    dispatchAuthorized: false
+  };
+}
+
+function status(record) {
+  return record.reviewStatus || "Draft";
+}
+
+function customer(record) {
+  return (
+    record.quotation?.customerName ||
+    record.purchaseOrder?.customerName ||
+    "Not specified"
+  );
 }
 
 function formatDate(value) {
@@ -85,204 +118,39 @@ function formatDate(value) {
   });
 }
 
-function getStatus(record) {
-  return record.reviewStatus || "Draft";
-}
-
-function getCustomer(record) {
-  return (
-    record.quotation?.customerName ||
-    record.purchaseOrder?.customerName ||
-    "Not specified"
-  );
-}
-
-function safeRecord(record) {
-  return {
-    ...record,
-    approvalStatus: "NOT APPROVED",
-    dispatchAuthorized: false
-  };
-}
-
-function validRecord(record) {
-  return Boolean(
-    record &&
-    typeof record === "object" &&
-    !Array.isArray(record) &&
-    typeof record.verificationId === "string" &&
-    record.verificationId.trim() &&
-    record.quotation &&
-    record.purchaseOrder
-  );
-}
-
-/* ==========================================================
-   LOCAL BACKUP
-   ========================================================== */
-
-function loadLocalHistory() {
-  const data = parseJSON(
-    localStorage.getItem(CONFIG.HISTORY_KEY),
-    []
-  );
-
-  return Array.isArray(data) ? data : [];
-}
-
-function saveLocalHistory() {
-  localStorage.setItem(
-    CONFIG.HISTORY_KEY,
-    JSON.stringify(records)
-  );
-}
-
-/* ==========================================================
-   AUTHENTICATION
-   ========================================================== */
-
-function createAuthBar() {
-  const container = document.createElement("div");
-  container.className = "form-card";
-
-  const status = document.createElement("p");
-
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "action-button";
-
-  container.append(status, button);
-
-  document.querySelector(".page-heading")?.after(container);
-
-  function update() {
-    status.textContent = auth.currentUser
-      ? `Connected: ${auth.currentUser.email}`
-      : "Connect your authorized Google account to view shared orders.";
-
-    button.textContent = auth.currentUser
-      ? "Disconnect Google"
-      : "Continue with Google";
-  }
-
-  button.addEventListener("click", async () => {
-    try {
-      if (auth.currentUser) {
-        await logout();
-        records = loadLocalHistory();
-        loadedFromFirebase = false;
-        render();
-      } else {
-        await loginWithGoogle();
-        await refreshFromFirebase();
-      }
-
-      update();
-    } catch (error) {
-      showMessage(error.message, "danger");
-    }
-  });
-
-  update();
-
-  return update;
-}
-
-/* ==========================================================
-   LOAD FIRESTORE
-   ========================================================== */
-
-async function refreshFromFirebase() {
-  if (!auth.currentUser) {
-    records = loadLocalHistory();
-    loadedFromFirebase = false;
-    render();
-
-    showMessage(
-      "Showing local browser history. Connect Google to view shared records.",
-      "warning"
-    );
-
-    return;
-  }
-
-  try {
-    const sharedRecords = await getAllOrders();
-
-    records = sharedRecords
-      .filter(validRecord)
-      .map(safeRecord);
-
-    loadedFromFirebase = true;
-
-    render();
-
-    showMessage(
-      `Loaded ${records.length} shared records from Firebase.`,
-      "success"
-    );
-
-  } catch (error) {
-    console.error("Firestore history error:", error);
-
-    records = loadLocalHistory();
-    loadedFromFirebase = false;
-
-    render();
-
-    showMessage(
-      `Shared history unavailable: ${error.message}. ` +
-      "Showing local backup only.",
-      "danger"
-    );
-  }
-}
-
-/* ==========================================================
-   SUMMARY
-   ========================================================== */
-
 function updateSummary() {
-  elements.total.textContent = records.length;
+  el.total.textContent = records.length;
 
-  elements.drafts.textContent = records.filter(
-    (r) => getStatus(r) === "Draft"
+  el.drafts.textContent = records.filter(
+    r => status(r) === "Draft"
   ).length;
 
-  elements.clarification.textContent = records.filter(
-    (r) => getStatus(r) === "Clarification Required"
+  el.clarification.textContent = records.filter(
+    r => status(r) === "Clarification Required"
   ).length;
 
-  elements.approved.textContent = "0";
+  el.approved.textContent = "0";
 }
-
-/* ==========================================================
-   FILTERING
-   ========================================================== */
 
 function filteredRecords() {
-  const query = elements.search.value.trim().toLowerCase();
-  const status = elements.filter.value;
+  const query = el.search.value.trim().toLowerCase();
+  const selectedStatus = el.filter.value;
 
-  return records.filter((record) => {
+  return records.filter(record => {
     const text = [
       record.verificationId,
       record.quotation?.customerName,
       record.purchaseOrder?.customerName,
       record.quotation?.quotationNumber,
       record.purchaseOrder?.poNumber
-    ].join(" ").toLowerCase();
+    ].map(v => String(v || "")).join(" ").toLowerCase();
 
     return (
       (!query || text.includes(query)) &&
-      (!status || getStatus(record) === status)
+      (!selectedStatus || status(record) === selectedStatus)
     );
   });
 }
-
-/* ==========================================================
-   TABLE HELPERS
-   ========================================================== */
 
 function cell(value) {
   const td = document.createElement("td");
@@ -290,26 +158,22 @@ function cell(value) {
   return td;
 }
 
-function actionButton(label, action, id, danger = false) {
-  const button = document.createElement("button");
+function button(label, action, id, danger = false) {
+  const btn = document.createElement("button");
 
-  button.type = "button";
-  button.className =
+  btn.type = "button";
+  btn.className =
     "history-action-btn" + (danger ? " danger" : "");
 
-  button.textContent = label;
-  button.dataset.action = action;
-  button.dataset.id = id;
+  btn.textContent = label;
+  btn.dataset.action = action;
+  btn.dataset.id = id;
 
-  return button;
+  return btn;
 }
 
-/* ==========================================================
-   RENDER HISTORY
-   ========================================================== */
-
 function render() {
-  if (!elements.table) return;
+  if (!el.table) return;
 
   updateSummary();
 
@@ -319,28 +183,21 @@ function render() {
       new Date(a.savedAt || 0)
   );
 
-  elements.table.replaceChildren();
+  el.table.replaceChildren();
 
-  elements.count.textContent =
+  el.count.textContent =
     `Showing ${filtered.length} of ${records.length} records`;
 
-  elements.empty.hidden = filtered.length > 0;
+  el.empty.hidden = filtered.length > 0;
 
   for (const record of filtered) {
     const tr = document.createElement("tr");
 
     tr.appendChild(cell(record.verificationId));
-    tr.appendChild(cell(getCustomer(record)));
-
-    tr.appendChild(
-      cell(record.quotation?.quotationNumber || "")
-    );
-
-    tr.appendChild(
-      cell(record.purchaseOrder?.poNumber || "")
-    );
-
-    tr.appendChild(cell(getStatus(record)));
+    tr.appendChild(cell(customer(record)));
+    tr.appendChild(cell(record.quotation?.quotationNumber));
+    tr.appendChild(cell(record.purchaseOrder?.poNumber));
+    tr.appendChild(cell(status(record)));
 
     const approval = cell("NOT APPROVED");
     approval.className = "history-status not-approved";
@@ -350,35 +207,65 @@ function render() {
 
     const actionsCell = document.createElement("td");
     const actions = document.createElement("div");
-
     actions.className = "history-actions";
 
     actions.appendChild(
-      actionButton("Open", "open", record.verificationId)
+      button("Open", "open", record.verificationId)
     );
 
     actions.appendChild(
-      actionButton("Download", "download", record.verificationId)
+      button("Download", "download", record.verificationId)
     );
 
-    actions.appendChild(
-      actionButton("Delete", "delete", record.verificationId, true)
-    );
+    if (sharedLoaded) {
+      actions.appendChild(
+        button("Delete", "delete", record.verificationId, true)
+      );
+    }
 
     actionsCell.appendChild(actions);
     tr.appendChild(actionsCell);
-
-    elements.table.appendChild(tr);
+    el.table.appendChild(tr);
   }
 }
 
-/* ==========================================================
-   OPEN RECORD
-   ========================================================== */
+async function refreshHistory() {
+  try {
+    records = (await getAllOrders())
+      .filter(validRecord)
+      .map(safeRecord);
+
+    sharedLoaded = true;
+
+    render();
+
+    message(
+      `Connected to Firebase. ${records.length} shared records loaded.`,
+      "success"
+    );
+
+  } catch (error) {
+    console.error("Firestore error:", error);
+
+    records = localHistory()
+      .filter(validRecord)
+      .map(safeRecord);
+
+    sharedLoaded = false;
+
+    render();
+
+    message(
+      `Firebase unavailable: ${error.message}. ` +
+      "Showing local records only. These are not synchronized.",
+      "danger"
+    );
+  }
+}
 
 function openRecord(id) {
   const record = records.find(
-    (r) => r.verificationId === id
+    r => r.verificationId === id
   );
 
   if (!record) return;
@@ -415,15 +302,10 @@ function openRecord(id) {
     );
 
     window.location.href = "review.html";
-
   } catch (error) {
-    showMessage(error.message, "danger");
+    message(error.message, "danger");
   }
 }
-
-/* ==========================================================
-   DOWNLOAD JSON
-   ========================================================== */
 
 function downloadJSON(data, filename) {
   const blob = new Blob(
@@ -446,7 +328,7 @@ function downloadJSON(data, filename) {
 
 function downloadRecord(id) {
   const record = records.find(
-    (r) => r.verificationId === id
+    r => r.verificationId === id
   );
 
   if (!record) return;
@@ -459,7 +341,7 @@ function downloadRecord(id) {
 
 function exportHistory() {
   if (!records.length) {
-    showMessage("No records available to export.", "warning");
+    message("No records available to export.", "warning");
     return;
   }
 
@@ -467,7 +349,7 @@ function exportHistory() {
     {
       application: "ISTOS Order Verification System",
       exportedAt: new Date().toISOString(),
-      source: loadedFromFirebase ? "Firestore" : "Local Backup",
+      source: sharedLoaded ? "Firestore" : "Local Backup",
       records
     },
     `ISTOS-Order-History-${new Date()
@@ -476,16 +358,12 @@ function exportHistory() {
   );
 }
 
-/* ==========================================================
-   IMPORT JSON
-   ========================================================== */
-
 async function importJSON(file) {
   if (!file) return;
 
-  if (!auth.currentUser) {
-    showMessage(
-      "Connect your authorized Google account before importing shared records.",
+  if (!sharedLoaded) {
+    message(
+      "Firebase must be connected before importing shared records.",
       "warning"
     );
     return;
@@ -495,7 +373,7 @@ async function importJSON(file) {
     !file.name.toLowerCase().endsWith(".json") ||
     file.size > CONFIG.MAX_IMPORT_SIZE
   ) {
-    showMessage("Invalid JSON file or file too large.", "danger");
+    message("Invalid JSON file or file too large.", "danger");
     return;
   }
 
@@ -504,7 +382,7 @@ async function importJSON(file) {
 
     const incoming = Array.isArray(parsed)
       ? parsed
-      : Array.isArray(parsed.records)
+      : Array.isArray(parsed?.records)
         ? parsed.records
         : [parsed];
 
@@ -519,52 +397,47 @@ async function importJSON(file) {
 
       const record = safeRecord(item);
 
-      const exists = records.some(
-        (r) => r.verificationId === record.verificationId
-      );
-
-      if (exists) {
+      if (records.some(
+        r => r.verificationId === record.verificationId
+      )) {
         skipped++;
         continue;
       }
 
       await saveOrder(record);
+
+      records.push(record);
       imported++;
     }
 
-    await refreshFromFirebase();
+    await refreshHistory();
 
-    showMessage(
+    message(
       `Imported ${imported} records. Skipped ${skipped}.`,
       "success"
     );
 
   } catch (error) {
-    console.error("Import error:", error);
-    showMessage(error.message, "danger");
+    console.error(error);
+    message(`Import failed: ${error.message}`, "danger");
   }
 }
 
-/* ==========================================================
-   DELETE
-   ========================================================== */
-
 async function deleteRecord(id) {
-  if (!auth.currentUser || !loadedFromFirebase) {
-    showMessage(
-      "Connect to shared Firebase history before deleting records.",
-      "warning"
-    );
+  if (!sharedLoaded) {
+    message("Shared database is unavailable.", "warning");
     return;
   }
 
-  if (!confirm(`Delete verification ${id}?`)) return;
+  if (!window.confirm(
+    `Delete verification ${id} from Firebase?`
+  )) return;
 
   try {
     await removeOrder(id);
 
-    const local = loadLocalHistory().filter(
-      (r) => r.verificationId !== id
+    const local = localHistory().filter(
+      r => r.verificationId !== id
     );
 
     localStorage.setItem(
@@ -572,49 +445,42 @@ async function deleteRecord(id) {
       JSON.stringify(local)
     );
 
-    await refreshFromFirebase();
+    await refreshHistory();
 
-    showMessage("Record deleted successfully.", "success");
+    message("Record deleted successfully.", "success");
 
   } catch (error) {
-    showMessage(error.message, "danger");
+    message(`Delete failed: ${error.message}`, "danger");
   }
 }
 
-/* ==========================================================
-   EVENTS
-   ========================================================== */
-
 function initializeEvents() {
-  elements.search.addEventListener("input", render);
-  elements.filter.addEventListener("change", render);
+  el.search?.addEventListener("input", render);
+  el.filter?.addEventListener("change", render);
 
-  elements.importButton.addEventListener(
+  el.importButton?.addEventListener(
     "click",
-    () => elements.importInput.click()
+    () => el.importInput?.click()
   );
 
-  elements.importInput.addEventListener(
+  el.importInput?.addEventListener(
     "change",
-    async (event) => {
+    async event => {
       await importJSON(event.target.files?.[0]);
       event.target.value = "";
     }
   );
 
-  elements.exportButton.addEventListener(
+  el.exportButton?.addEventListener(
     "click",
     exportHistory
   );
 
-  elements.table.addEventListener("click", async (event) => {
-    const button = event.target.closest(
-      "button[data-action]"
-    );
+  el.table?.addEventListener("click", async event => {
+    const btn = event.target.closest("button[data-action]");
+    if (!btn) return;
 
-    if (!button) return;
-
-    const { action, id } = button.dataset;
+    const { action, id } = btn.dataset;
 
     if (action === "open") openRecord(id);
     if (action === "download") downloadRecord(id);
@@ -622,23 +488,9 @@ function initializeEvents() {
   });
 }
 
-/* ==========================================================
-   START
-   ========================================================== */
-
-async function initialize() {
+function initialize() {
   initializeEvents();
-
-  const updateAuthBar = createAuthBar();
-
-  records = loadLocalHistory();
-  render();
-
-  await waitForAuth();
-
-  updateAuthBar();
-
-  await refreshFromFirebase();
+  refreshHistory();
 }
 
 if (document.readyState === "loading") {
