@@ -9,86 +9,130 @@
     content="width=device-width, initial-scale=1.0"
   >
 
-  <title>
-    Order History | ISTOS MEDICAL
-  </title>
-
   <meta
     name="description"
     content="ISTOS MEDICAL Order Verification History"
   >
 
+  <title>Order History | ISTOS MEDICAL</title>
+
+  <!-- Google Fonts -->
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet"
   >
 
-  <link
-    rel="stylesheet"
-    href="../css/main.css"
-  >
+  <!-- Main Application CSS -->
+  <link rel="stylesheet" href="../css/main.css">
 
+  <!-- Order History Styling -->
   <style>
-    /* Order History specific styling */
 
-    .history-toolbar {
-      display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr);
-      gap: 16px;
-      margin-bottom: 22px;
+    /* ==========================================
+       PAGE LAYOUT
+       ========================================== */
+
+    .history-header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
     }
+
+    .history-file-input {
+      display: none;
+    }
+
+    /* ==========================================
+       SUMMARY CARDS
+       ========================================== */
 
     .history-summary {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 16px;
-      margin-bottom: 26px;
+      gap: 18px;
+      margin-bottom: 28px;
     }
 
     .summary-card {
-      background: #fff;
+      background: #ffffff;
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
-      padding: 20px;
+      padding: 22px;
       box-shadow: var(--shadow-sm);
+      transition: var(--transition);
     }
 
-    .summary-card .summary-label {
+    .summary-card:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .summary-label {
       display: block;
       color: var(--text-secondary);
       font-size: 12px;
       font-weight: 600;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
     }
 
-    .summary-card .summary-value {
+    .summary-value {
       display: block;
       color: var(--navy);
-      font-size: 28px;
+      font-size: 30px;
       font-weight: 800;
+      line-height: 1.2;
     }
+
+    /* ==========================================
+       SEARCH AND FILTER
+       ========================================== */
+
+    .history-toolbar {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr);
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+
+    .history-toolbar .form-group {
+      margin-bottom: 0;
+    }
+
+    .history-count {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 14px;
+    }
+
+    /* ==========================================
+       HISTORY TABLE
+       ========================================== */
 
     .history-table {
       width: 100%;
+      min-width: 1050px;
       border-collapse: collapse;
-      min-width: 900px;
     }
 
     .history-table th {
+      padding: 15px;
       background: #f5f1fa;
       color: var(--primary-dark);
       font-size: 12px;
       font-weight: 700;
       text-align: left;
-      padding: 15px;
       border-bottom: 1px solid var(--border);
+      white-space: nowrap;
     }
 
     .history-table td {
       padding: 15px;
       font-size: 13px;
+      color: var(--text-primary);
       vertical-align: middle;
       border-bottom: 1px solid var(--border);
+      overflow-wrap: anywhere;
     }
 
     .history-table tbody tr:hover {
@@ -99,21 +143,26 @@
       border-bottom: none;
     }
 
+    /* ==========================================
+       ACTION BUTTONS
+       ========================================== */
+
     .history-actions {
       display: flex;
-      gap: 8px;
       flex-wrap: wrap;
+      gap: 7px;
     }
 
     .history-action-btn {
       border: 1px solid var(--border);
-      background: white;
+      background: #ffffff;
       color: var(--primary);
+      padding: 8px 12px;
       border-radius: 8px;
-      padding: 7px 11px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
+      transition: var(--transition);
     }
 
     .history-action-btn:hover {
@@ -130,45 +179,13 @@
       border-color: var(--danger);
     }
 
-    .history-empty {
-      text-align: center;
-      padding: 55px 20px;
-      color: var(--text-secondary);
-    }
-
-    .history-empty-icon {
-      font-size: 45px;
-      margin-bottom: 15px;
-    }
-
-    .history-empty h3 {
-      color: var(--navy);
-      margin-bottom: 8px;
-    }
-
-    .history-info {
-      margin-top: 22px;
-    }
-
-    .history-file-input {
-      display: none;
-    }
-
-    .history-header-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-    }
-
-    .history-count {
-      font-size: 12px;
-      color: var(--text-secondary);
-      margin-bottom: 12px;
-    }
+    /* ==========================================
+       APPROVAL STATUS
+       ========================================== */
 
     .history-status {
       font-weight: 700;
+      font-size: 12px;
     }
 
     .history-status.not-approved {
@@ -179,46 +196,112 @@
       color: var(--success);
     }
 
-    @media (max-width: 900px) {
+    /* ==========================================
+       EMPTY STATE
+       ========================================== */
+
+    .history-empty {
+      text-align: center;
+      padding: 50px 20px;
+      color: var(--text-secondary);
+    }
+
+    .history-empty-icon {
+      font-size: 45px;
+      margin-bottom: 15px;
+    }
+
+    .history-empty h3 {
+      color: var(--navy);
+      margin-bottom: 10px;
+    }
+
+    .history-empty p {
+      font-size: 13px;
+      margin-bottom: 20px;
+    }
+
+    .history-empty[hidden] {
+      display: none !important;
+    }
+
+    /* ==========================================
+       INFORMATION NOTICE
+       ========================================== */
+
+    .history-info {
+      margin-top: 25px;
+    }
+
+    /* ==========================================
+       RESPONSIVE DESIGN
+       ========================================== */
+
+    @media (max-width: 1000px) {
+
       .history-summary {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
+
     }
 
-    @media (max-width: 600px) {
+    @media (max-width: 768px) {
+
       .history-toolbar {
         grid-template-columns: 1fr;
       }
 
-      .history-summary {
-        grid-template-columns: 1fr 1fr;
-        gap: 10px;
-      }
-
-      .summary-card {
-        padding: 15px;
-      }
-
-      .summary-card .summary-value {
-        font-size: 23px;
-      }
-
       .history-header-actions {
-        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
       }
 
       .history-header-actions button,
       .history-header-actions a {
-        flex: 1;
+        width: 100%;
+        text-align: center;
       }
+
+      .summary-card {
+        padding: 17px;
+      }
+
+      .summary-value {
+        font-size: 25px;
+      }
+
     }
+
+    @media (max-width: 420px) {
+
+      .history-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .summary-card {
+        padding: 14px;
+      }
+
+      .summary-label {
+        font-size: 11px;
+      }
+
+      .summary-value {
+        font-size: 23px;
+      }
+
+    }
+
   </style>
 
 </head>
 
 <body>
 
-  <!-- APPLICATION HEADER -->
+  <!-- ==========================================
+       APPLICATION HEADER
+       ========================================== -->
 
   <header class="app-header">
 
@@ -232,7 +315,7 @@
 
         <div class="brand-text">
           <h2>ISTOS MEDICAL</h2>
-          <p>Order Verification & Dispatch Control</p>
+          <p>Order Verification &amp; Dispatch Control</p>
         </div>
 
       </div>
@@ -253,7 +336,9 @@
   </header>
 
 
-  <!-- MAIN CONTENT -->
+  <!-- ==========================================
+       MAIN CONTENT
+       ========================================== -->
 
   <main class="main-container">
 
@@ -268,18 +353,22 @@
       <h1>Order History</h1>
 
       <p>
-        View, search and manage previously recorded
-        quotation-versus-purchase-order reviews.
+        View, search, retrieve and manage previously
+        recorded quotation-versus-purchase-order reviews.
       </p>
 
     </section>
 
 
-    <!-- ACTION BUTTONS -->
+    <!-- ==========================================
+         ACTION TOOLBAR
+         ========================================== -->
 
     <section class="form-card">
 
       <div class="history-header-actions">
+
+        <!-- NEW VERIFICATION -->
 
         <a
           href="upload.html"
@@ -287,6 +376,8 @@
         >
           + New Verification
         </a>
+
+        <!-- IMPORT JSON -->
 
         <button
           type="button"
@@ -296,6 +387,8 @@
           📥 Import Review JSON
         </button>
 
+        <!-- EXPORT HISTORY -->
+
         <button
           type="button"
           id="exportHistoryButton"
@@ -303,6 +396,8 @@
         >
           📤 Export History
         </button>
+
+        <!-- HIDDEN FILE INPUT -->
 
         <input
           type="file"
@@ -317,20 +412,299 @@
     </section>
 
 
-    <!-- SUMMARY CARDS -->
+    <!-- ==========================================
+         SUMMARY DASHBOARD
+         ========================================== -->
 
     <section class="history-summary">
 
+      <!-- TOTAL REVIEWS -->
+
       <div class="summary-card">
+
         <span class="summary-label">
           Total Reviews
         </span>
+
         <strong
           id="totalReviews"
           class="summary-value"
-        >0</strong>
+        >
+          0
+        </strong>
+
       </div>
 
+
+      <!-- DRAFT REVIEWS -->
+
       <div class="summary-card">
+
         <span class="summary-label">
-          
+          Draft Reviews
+        </span>
+
+        <strong
+          id="draftReviews"
+          class="summary-value"
+        >
+          0
+        </strong>
+
+      </div>
+
+
+      <!-- CLARIFICATION REQUIRED -->
+
+      <div class="summary-card">
+
+        <span class="summary-label">
+          Clarification Required
+        </span>
+
+        <strong
+          id="clarificationReviews"
+          class="summary-value"
+        >
+          0
+        </strong>
+
+      </div>
+
+
+      <!-- APPROVED REVIEWS -->
+
+      <div class="summary-card">
+
+        <span class="summary-label">
+          Approved for Dispatch
+        </span>
+
+        <strong
+          id="approvedReviews"
+          class="summary-value"
+        >
+          0
+        </strong>
+
+      </div>
+
+    </section>
+
+
+    <!-- ==========================================
+         SEARCH AND HISTORY TABLE
+         ========================================== -->
+
+    <section class="form-card">
+
+      <h3>📋 Verification Register</h3>
+
+      <p style="color:var(--text-secondary);font-size:13px;">
+        Search previously saved quotation and purchase
+        order reviews.
+      </p>
+
+
+      <!-- SEARCH AND FILTER -->
+
+      <div class="history-toolbar">
+
+        <div class="form-group">
+
+          <label for="historySearch">
+            Search Orders
+          </label>
+
+          <input
+            type="search"
+            id="historySearch"
+            class="form-control"
+            placeholder="Customer, quotation, PO or verification ID"
+          >
+
+        </div>
+
+
+        <div class="form-group">
+
+          <label for="historyStatusFilter">
+            Filter by Review Status
+          </label>
+
+          <select
+            id="historyStatusFilter"
+            class="form-control"
+          >
+
+            <option value="">
+              All Statuses
+            </option>
+
+            <option value="Draft">
+              Draft
+            </option>
+
+            <option value="Under Review">
+              Under Review
+            </option>
+
+            <option value="Clarification Required">
+              Clarification Required
+            </option>
+
+          </select>
+
+        </div>
+
+      </div>
+
+
+      <!-- RECORD COUNT -->
+
+      <div
+        id="historyCount"
+        class="history-count"
+        aria-live="polite"
+      >
+        Showing 0 records
+      </div>
+
+
+      <!-- HISTORY TABLE -->
+
+      <div class="table-wrapper">
+
+        <table class="history-table">
+
+          <thead>
+
+            <tr>
+              <th>Verification ID</th>
+              <th>Customer</th>
+              <th>Quotation No.</th>
+              <th>PO / WO No.</th>
+              <th>Review Status</th>
+              <th>Dispatch Approval</th>
+              <th>Last Saved</th>
+              <th>Actions</th>
+            </tr>
+
+          </thead>
+
+          <tbody id="historyTableBody">
+
+            <!-- Records populated by order-history.js -->
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+
+      <!-- EMPTY STATE -->
+
+      <div
+        id="historyEmpty"
+        class="history-empty"
+        hidden
+      >
+
+        <div class="history-empty-icon">
+          📂
+        </div>
+
+        <h3>No Verification Records Found</h3>
+
+        <p>
+          Start a new verification or import a
+          previously downloaded review JSON file.
+        </p>
+
+        <a
+          href="upload.html"
+          class="action-button"
+        >
+          Start New Verification
+        </a>
+
+      </div>
+
+    </section>
+
+
+    <!-- ==========================================
+         STATUS MESSAGE
+         ========================================== -->
+
+    <div
+      id="historyMessage"
+      class="alert alert-info"
+      role="status"
+      aria-live="polite"
+      style="display:none;"
+    ></div>
+
+
+    <!-- ==========================================
+         IMPORTANT NOTICE
+         ========================================== -->
+
+    <div class="alert alert-warning history-info">
+
+      <strong>Important: Local History Mode</strong>
+
+      <p style="margin:8px 0 0;">
+
+        Verification records are currently stored
+        in this browser's local storage.
+
+        They are not yet synchronized with Firebase
+        or shared automatically with other employees.
+
+        Export your order history regularly to
+        maintain a separate backup.
+
+        A saved review does not constitute
+        approval for dispatch.
+
+      </p>
+
+    </div>
+
+  </main>
+
+
+  <!-- ==========================================
+       FOOTER
+       ========================================== -->
+
+  <footer class="app-footer">
+
+    <div class="footer-container">
+
+      <p>
+        © ISTOS MEDICAL PRIVATE LIMITED
+      </p>
+
+      <p>
+        Order Verification &amp; Dispatch Control System
+      </p>
+
+    </div>
+
+  </footer>
+
+
+  <!-- ==========================================
+       ORDER HISTORY JAVASCRIPT
+       ========================================== -->
+
+  <script
+    type="module"
+    src="../js/modules/order-history.js"
+  ></script>
+
+</body>
+</html>
