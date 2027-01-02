@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+  >
+
+  <title>
+    Order History | ISTOS MEDICAL
+  </title>
+
+  <meta
+    name="description"
+    content="ISTOS MEDICAL Order Verification History"
+  >
+
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  >
+
+  <link
+    rel="stylesheet"
+    href="../css/main.css"
+  >
+
+  <style>
+    /* Order History specific styling */
+
+    .history-toolbar {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr);
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .history-summary {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 26px;
+    }
+
+    .summary-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .summary-card .summary-label {
+      display: block;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .summary-card .summary-value {
+      display: block;
+      color: var(--navy);
+      font-size: 28px;
+      font-weight: 800;
+    }
+
+    .history-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 900px;
+    }
+
+    .history-table th {
+      background: #f5f1fa;
+      color: var(--primary-dark);
+      font-size: 12px;
+      font-weight: 700;
+      text-align: left;
+      padding: 15px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .history-table td {
+      padding: 15px;
+      font-size: 13px;
+      vertical-align: middle;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .history-table tbody tr:hover {
+      background: #faf8fd;
+    }
+
+    .history-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .history-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .history-action-btn {
+      border: 1px solid var(--border);
+      background: white;
+      color: var(--primary);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .history-action-btn:hover {
+      background: var(--primary-light);
+      border-color: var(--primary);
+    }
+
+    .history-action-btn.danger {
+      color: var(--danger);
+    }
+
+    .history-action-btn.danger:hover {
+      background: var(--danger-bg);
+      border-color: var(--danger);
+    }
+
+    .history-empty {
+      text-align: center;
+      padding: 55px 20px;
+      color: var(--text-secondary);
+    }
+
+    .history-empty-icon {
+      font-size: 45px;
+      margin-bottom: 15px;
+    }
+
+    .history-empty h3 {
+      color: var(--navy);
+      margin-bottom: 8px;
+    }
+
+    .history-info {
+      margin-top: 22px;
+    }
+
+    .history-file-input {
+      display: none;
+    }
+
+    .history-header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .history-count {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+    }
+
+    .history-status {
+      font-weight: 700;
+    }
+
+    .history-status.not-approved {
+      color: var(--danger);
+    }
+
+    .history-status.approved {
+      color: var(--success);
+    }
+
+    @media (max-width: 900px) {
+      .history-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 600px) {
+      .history-toolbar {
+        grid-template-columns: 1fr;
+      }
+
+      .history-summary {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      .summary-card {
+        padding: 15px;
+      }
+
+      .summary-card .summary-value {
+        font-size: 23px;
+      }
+
+      .history-header-actions {
+        width: 100%;
+      }
+
+      .history-header-actions button,
+      .history-header-actions a {
+        flex: 1;
+      }
+    }
+  </style>
+
+</head>
+
+<body>
+
+  <!-- APPLICATION HEADER -->
+
+  <header class="app-header">
+
+    <div class="header-container">
+
+      <div class="brand">
+
+        <div class="brand-logo">
+          <span>IM</span>
+        </div>
+
+        <div class="brand-text">
+          <h2>ISTOS MEDICAL</h2>
+          <p>Order Verification & Dispatch Control</p>
+        </div>
+
+      </div>
+
+      <div class="header-actions">
+
+        <a
+          href="../index.html"
+          class="secondary-button"
+        >
+          ← Dashboard
+        </a>
+
+      </div>
+
+    </div>
+
+  </header>
+
+
+  <!-- MAIN CONTENT -->
+
+  <main class="main-container">
+
+    <!-- PAGE HEADING -->
+
+    <section class="page-heading">
+
+      <span class="page-badge">
+        ORDER VERIFICATION REGISTER
+      </span>
+
+      <h1>Order History</h1>
+
+      <p>
+        View, search and manage previously recorded
+        quotation-versus-purchase-order reviews.
+      </p>
+
+    </section>
+
+
+    <!-- ACTION BUTTONS -->
+
+    <section class="form-card">
+
+      <div class="history-header-actions">
+
+        <a
+          href="upload.html"
+          class="action-button"
+        >
+          + New Verification
+        </a>
+
+        <button
+          type="button"
+          id="importHistoryButton"
+          class="secondary-button"
+        >
+          📥 Import Review JSON
+        </button>
+
+        <button
+          type="button"
+          id="exportHistoryButton"
+          class="secondary-button"
+        >
+          📤 Export History
+        </button>
+
+        <input
+          type="file"
+          id="historyImportInput"
+          class="history-file-input"
+          accept=".json,application/json"
+          aria-label="Select JSON review file"
+        >
+
+      </div>
+
+    </section>
+
+
+    <!-- SUMMARY CARDS -->
+
+    <section class="history-summary">
+
+      <div class="summary-card">
+        <span class="summary-label">
+          Total Reviews
+        </span>
+        <strong
+          id="totalReviews"
+          class="summary-value"
+        >0</strong>
+      </div>
+
+      <div class="summary-card">
+        <span class="summary-label">
+          
