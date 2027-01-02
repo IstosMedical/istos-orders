@@ -3,52 +3,44 @@
    ORDER VERIFICATION & DISPATCH CONTROL SYSTEM
 
    File: js/app.js
-   Version: 1.0
+   Version: 1.2
 
-   PURPOSE:
-   - Initialize document review screen
-   - Retrieve quotation and PO metadata
-   - Generate verification session details
-   - Capture quotation and PO review fields
-   - Save and restore review drafts
-   - Download review data as JSON
-   - Prevent accidental data loss
+   FEATURES:
+   - Manual quotation and PO review
+   - Local order history
+   - Save and update verification records
+   - Restore previously saved reviews
+   - JSON export
+   - PDF print / Save as PDF
+   - Unsaved changes protection
 
    IMPORTANT:
-   This is a manual review prototype.
-   No automated PDF extraction or dispatch approval.
+   - No automatic PDF extraction
+   - No automatic comparison
+   - No dispatch authorization
+   - No Firebase database writes
    ========================================================== */
 
 "use strict";
 
-
 /* ==========================================================
-   1. APPLICATION CONFIGURATION
+   1. CONFIGURATION
    ========================================================== */
 
 const CONFIG = {
+  DOCUMENT_STORAGE_KEY: "istosOrderDocuments",
+  REVIEW_STORAGE_KEY: "istosOrderReviewDraft",
+  HISTORY_STORAGE_KEY: "istosOrderHistory",
 
-  DOCUMENT_STORAGE_KEY:
-    "istosOrderDocuments",
-
-  REVIEW_STORAGE_KEY:
-    "istosOrderReviewDraft",
-
-  APP_VERSION:
-    "1.0",
-
-  DOWNLOAD_PREFIX:
-    "ISTOS-Order-Review"
-
+  APP_VERSION: "1.2",
+  DOWNLOAD_PREFIX: "ISTOS-Order-Review"
 };
-
 
 /* ==========================================================
    2. DOM ELEMENTS
    ========================================================== */
 
-const reviewForm =
-  document.getElementById("reviewForm");
+const reviewForm = document.getElementById("reviewForm");
 
 const verificationIdField =
   document.getElementById("verificationId");
@@ -68,1173 +60,543 @@ const saveReviewButton =
 const downloadReviewButton =
   document.getElementById("downloadReviewButton");
 
+const downloadPDFButton =
+  document.getElementById("downloadPDFButton");
+
 const reviewMessage =
   document.getElementById("reviewMessage");
-
 
 /* ==========================================================
    3. APPLICATION STATE
    ========================================================== */
 
 let currentDocuments = null;
-
 let currentReview = null;
 
 let hasUnsavedChanges = false;
-
 let isInitializing = true;
 
-
 /* ==========================================================
-   4. UTILITY FUNCTIONS
+   4. UTILITIES
    ========================================================== */
 
-
-/**
- * Get an element by ID.
- *
- * @param {string} id
- * @returns {HTMLElement|null}
- */
-
-function byId(id) {
-
-  return document.getElementById(id);
-
-}
-
-
-/**
- * Safely parse JSON.
- *
- * @param {string|null} value
- * @returns {object|null}
- */
-
 function safeJSONParse(value) {
-
   if (!value) return null;
 
   try {
-
     return JSON.parse(value);
-
   } catch (error) {
-
-    console.error(
-      "JSON parsing failed:",
-      error
-    );
-
+    console.error("JSON parsing failed:", error);
     return null;
-
   }
-
 }
 
-
-/**
- * Display application message.
- *
- * @param {string} message
- * @param {string} type
- */
-
 function showMessage(message, type = "info") {
-
   if (!reviewMessage) return;
 
   reviewMessage.textContent = message;
-
-  reviewMessage.className =
-    `alert alert-${type}`;
-
+  reviewMessage.className = `alert alert-${type}`;
   reviewMessage.style.display = "block";
-
-  reviewMessage.scrollIntoView({
-
-    behavior: "smooth",
-
-    block: "nearest"
-
-  });
-
 }
-
-
-/**
- * Hide application message.
- */
-
-function hideMessage() {
-
-  if (!reviewMessage) return;
-
-  reviewMessage.textContent = "";
-
-  reviewMessage.style.display = "none";
-
-}
-
-
-/**
- * Format date for filenames.
- *
- * @returns {string}
- */
 
 function getDateString() {
-
-  const now = new Date();
-
-  const year = now.getFullYear();
-
-  const month =
-    String(now.getMonth() + 1).padStart(2, "0");
-
-  const day =
-    String(now.getDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
-
+  return new Date().toISOString().slice(0, 10);
 }
-
-
-/**
- * Generate a fallback verification reference.
- *
- * @returns {string}
- */
 
 function generateVerificationId() {
-
   return `ISTOS-VERIFY-${Date.now()}`;
-
 }
 
+function escapeHTML(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function displayValue(value) {
+  const text = String(value ?? "").trim();
+  return escapeHTML(text || "Not specified");
+}
 
 /* ==========================================================
    5. LOAD DOCUMENT METADATA
    ========================================================== */
 
-
-/**
- * Retrieve uploaded document metadata.
- *
- * @returns {object|null}
- */
-
 function loadDocumentMetadata() {
-
   try {
+    const stored = sessionStorage.getItem(
+      CONFIG.DOCUMENT_STORAGE_KEY
+    );
 
-    const storedData =
-      sessionStorage.getItem(
-        CONFIG.DOCUMENT_STORAGE_KEY
-      );
-
-    const metadata =
-      safeJSONParse(storedData);
-
-    if (!metadata) {
-
-      console.warn(
-        "No document metadata found."
-      );
-
-      return null;
-
-    }
+    const metadata = safeJSONParse(stored);
 
     if (
+      !metadata ||
       !metadata.quotation ||
       !metadata.purchaseOrder
     ) {
-
-      console.warn(
-        "Document metadata is incomplete."
-      );
-
       return null;
-
     }
 
     return metadata;
-
   } catch (error) {
-
-    console.error(
-      "Unable to load document metadata:",
-      error
-    );
-
+    console.error("Document metadata error:", error);
     return null;
-
   }
-
 }
 
-
 /* ==========================================================
-   6. POPULATE VERIFICATION SESSION
+   6. POPULATE SESSION INFORMATION
    ========================================================== */
 
-
-/**
- * Display verification details.
- *
- * @param {object|null} metadata
- */
-
 function populateVerificationSession(metadata) {
-
   if (!metadata) {
-
     if (verificationIdField) {
-
-      verificationIdField.value =
-        "NO-UPLOAD-SESSION";
-
+      verificationIdField.value = "NO-UPLOAD-SESSION";
     }
 
     if (verificationStatusField) {
-
-      verificationStatusField.value =
-        "Upload Required";
-
+      verificationStatusField.value = "Upload Required";
     }
 
     if (quotationFilenameField) {
-
-      quotationFilenameField.value =
-        "No quotation selected";
-
+      quotationFilenameField.value = "No quotation selected";
     }
 
     if (poFilenameField) {
-
-      poFilenameField.value =
-        "No purchase order selected";
-
+      poFilenameField.value = "No PO selected";
     }
 
     return;
-
   }
-
 
   if (verificationIdField) {
-
     verificationIdField.value =
-      metadata.verificationId ||
-      generateVerificationId();
-
+      metadata.verificationId || generateVerificationId();
   }
-
 
   if (verificationStatusField) {
-
-    verificationStatusField.value =
-      "Pending Review";
-
+    verificationStatusField.value = "Pending Review";
   }
-
 
   if (quotationFilenameField) {
-
     quotationFilenameField.value =
-      metadata.quotation.filename ||
-      "Unknown quotation";
-
+      metadata.quotation.filename || "";
   }
-
 
   if (poFilenameField) {
-
     poFilenameField.value =
-      metadata.purchaseOrder.filename ||
-      "Unknown purchase order";
-
+      metadata.purchaseOrder.filename || "";
   }
-
 }
-
 
 /* ==========================================================
    7. CAPTURE FORM DATA
    ========================================================== */
 
-
-/**
- * Read all named fields from reviewForm.
- *
- * @returns {object}
- */
-
 function captureFormData() {
+  const data = {};
 
-  const formData = {};
+  if (!reviewForm) return data;
 
-  if (!reviewForm) return formData;
-
-
-  const fields =
-    reviewForm.querySelectorAll(
-      "input[name], textarea[name], select[name]"
-    );
-
+  const fields = reviewForm.querySelectorAll(
+    "input[name], textarea[name], select[name]"
+  );
 
   fields.forEach((field) => {
-
-    const name = field.name;
-
-    if (!name) return;
-
+    if (!field.name) return;
 
     if (field.type === "checkbox") {
-
-      formData[name] = field.checked;
-
+      data[field.name] = field.checked;
     } else if (field.type === "radio") {
-
       if (field.checked) {
-
-        formData[name] = field.value;
-
+        data[field.name] = field.value;
       }
-
     } else {
-
-      formData[name] =
-        String(field.value || "").trim();
-
+      data[field.name] = String(field.value ?? "").trim();
     }
-
   });
 
-
-  return formData;
-
+  return data;
 }
-
 
 /* ==========================================================
    8. RESTORE FORM DATA
    ========================================================== */
 
-
-/**
- * Populate form fields from saved data.
- *
- * @param {object} data
- */
-
 function restoreFormData(data) {
-
   if (!reviewForm || !data) return;
 
+  Object.entries(data).forEach(([name, value]) => {
+    const field = reviewForm.elements.namedItem(name);
 
-  Object.entries(data).forEach(
-    ([fieldName, value]) => {
+    if (!field) return;
 
-      const field =
-        reviewForm.elements.namedItem(
-          fieldName
-        );
-
-      if (!field) return;
-
-
-      if (field.type === "checkbox") {
-
-        field.checked = Boolean(value);
-
-      } else if (field.type === "radio") {
-
-        const radioGroup =
-          reviewForm.querySelectorAll(
-            `input[name="${fieldName}"]`
-          );
-
-        radioGroup.forEach((radio) => {
-
-          radio.checked =
-            radio.value === value;
-
-        });
-
-      } else {
-
-        field.value =
-          value == null ? "" : String(value);
-
-      }
-
+    if (field instanceof RadioNodeList) {
+      field.value = String(value ?? "");
+    } else if (field.type === "checkbox") {
+      field.checked = Boolean(value);
+    } else {
+      field.value = String(value ?? "");
     }
-  );
-
+  });
 }
-
 
 /* ==========================================================
    9. BUILD REVIEW RECORD
    ========================================================== */
 
-
-/**
- * Create the complete review record.
- *
- * @returns {object}
- */
-
 function buildReviewRecord() {
-
-  const reviewData =
-    captureFormData();
-
-
-  const verificationId =
-    verificationIdField?.value ||
-    generateVerificationId();
-
+  const data = captureFormData();
 
   return {
+    application: "ISTOS Order Verification System",
+    version: CONFIG.APP_VERSION,
 
-    application:
-      "ISTOS Order Verification System",
+    verificationId:
+      verificationIdField?.value || generateVerificationId(),
 
-    version:
-      CONFIG.APP_VERSION,
+    recordType: "Quotation vs Purchase Order Review",
 
-    verificationId,
+    approvalStatus: "NOT APPROVED",
+    dispatchAuthorized: false,
 
-    recordType:
-      "Quotation vs Purchase Order Review",
+    reviewMode: "MANUAL",
 
-    approvalStatus:
-      "NOT APPROVED",
-
-    dispatchAuthorized:
-      false,
-
-    reviewMode:
-      "MANUAL",
-
-    savedAt:
-      new Date().toISOString(),
+    savedAt: new Date().toISOString(),
 
     documents: {
-
       quotation: {
-
         filename:
           currentDocuments?.quotation?.filename || "",
-
         fileSize:
           currentDocuments?.quotation?.fileSize || 0
-
       },
 
       purchaseOrder: {
-
         filename:
           currentDocuments?.purchaseOrder?.filename || "",
-
         fileSize:
           currentDocuments?.purchaseOrder?.fileSize || 0
-
       }
-
     },
 
-    reviewStatus:
-      reviewData.reviewStatus || "Draft",
-
-    reviewerName:
-      reviewData.reviewerName || "",
+    reviewStatus: data.reviewStatus || "Draft",
+    reviewerName: data.reviewerName || "",
 
     quotation: {
-
-      quotationNumber:
-        reviewData.quoteNumber || "",
-
-      quotationDate:
-        reviewData.quoteDate || "",
-
-      customerName:
-        reviewData.quoteCustomer || "",
-
-      billingAddress:
-        reviewData.quoteAddress || "",
-
-      kindAttention:
-        reviewData.quoteAttention || "",
-
-      materialDetails:
-        reviewData.quoteItems || "",
-
-      totalValue:
-        reviewData.quoteTotal || "",
-
-      discount:
-        reviewData.quoteDiscount || "",
-
-      paymentTerms:
-        reviewData.quotePayment || "",
-
-      deliveryTerms:
-        reviewData.quoteDelivery || "",
-
-      freight:
-        reviewData.quoteFreight || "",
-
-      warranty:
-        reviewData.quoteWarranty || "",
-
-      installation:
-        reviewData.quoteInstallation || "",
-
-      otherConditions:
-        reviewData.quoteConditions || ""
-
+      quotationNumber: data.quoteNumber || "",
+      quotationDate: data.quoteDate || "",
+      customerName: data.quoteCustomer || "",
+      billingAddress: data.quoteAddress || "",
+      kindAttention: data.quoteAttention || "",
+      materialDetails: data.quoteItems || "",
+      totalValue: data.quoteTotal || "",
+      discount: data.quoteDiscount || "",
+      paymentTerms: data.quotePayment || "",
+      deliveryTerms: data.quoteDelivery || "",
+      freight: data.quoteFreight || "",
+      warranty: data.quoteWarranty || "",
+      installation: data.quoteInstallation || "",
+      otherConditions: data.quoteConditions || ""
     },
 
     purchaseOrder: {
-
-      poNumber:
-        reviewData.poNumber || "",
-
-      poDate:
-        reviewData.poDate || "",
-
-      customerName:
-        reviewData.poCustomer || "",
-
-      billingAddress:
-        reviewData.poAddress || "",
-
-      deliveryAddress:
-        reviewData.poDeliveryAddress || "",
-
-      materialDetails:
-        reviewData.poItems || "",
-
-      totalValue:
-        reviewData.poTotal || "",
-
-      discount:
-        reviewData.poDiscount || "",
-
-      paymentTerms:
-        reviewData.poPayment || "",
-
-      deliveryTerms:
-        reviewData.poDelivery || "",
-
-      freight:
-        reviewData.poFreight || "",
-
-      warranty:
-        reviewData.poWarranty || "",
-
-      installation:
-        reviewData.poInstallation || "",
-
-      otherConditions:
-        reviewData.poConditions || ""
-
+      poNumber: data.poNumber || "",
+      poDate: data.poDate || "",
+      customerName: data.poCustomer || "",
+      billingAddress: data.poAddress || "",
+      deliveryAddress: data.poDeliveryAddress || "",
+      materialDetails: data.poItems || "",
+      totalValue: data.poTotal || "",
+      discount: data.poDiscount || "",
+      paymentTerms: data.poPayment || "",
+      deliveryTerms: data.poDelivery || "",
+      freight: data.poFreight || "",
+      warranty: data.poWarranty || "",
+      installation: data.poInstallation || "",
+      otherConditions: data.poConditions || ""
     },
 
     observations: {
-
-      reviewer:
-        reviewData.reviewerName || "",
-
-      notes:
-        reviewData.reviewNotes || "",
-
-      status:
-        reviewData.reviewStatus || "Draft"
-
+      reviewer: data.reviewerName || "",
+      notes: data.reviewNotes || "",
+      status: data.reviewStatus || "Draft"
     },
 
-    rawFormData:
-      reviewData
-
+    rawFormData: data
   };
-
 }
 
-
 /* ==========================================================
-   10. SAVE REVIEW DRAFT
+   10. SAVE TO ORDER HISTORY
    ========================================================== */
 
+function saveReviewToHistory(record) {
+  try {
+    const stored = localStorage.getItem(
+      CONFIG.HISTORY_STORAGE_KEY
+    );
 
-/**
- * Save review data in browser session storage.
- *
- * @returns {boolean}
- */
+    const history = stored ? JSON.parse(stored) : [];
+
+    if (!Array.isArray(history)) {
+      throw new Error("Invalid history format.");
+    }
+
+    const safeRecord = {
+      ...record,
+      approvalStatus: "NOT APPROVED",
+      dispatchAuthorized: false
+    };
+
+    const index = history.findIndex(
+      (item) =>
+        item.verificationId === safeRecord.verificationId
+    );
+
+    if (index >= 0) {
+      history[index] = safeRecord;
+    } else {
+      history.push(safeRecord);
+    }
+
+    localStorage.setItem(
+      CONFIG.HISTORY_STORAGE_KEY,
+      JSON.stringify(history)
+    );
+
+    return true;
+  } catch (error) {
+    console.error("History save failed:", error);
+    return false;
+  }
+}
+
+/* ==========================================================
+   11. SAVE REVIEW DRAFT
+   ========================================================== */
 
 function saveReviewDraft() {
-
   if (!currentDocuments) {
-
     showMessage(
-      "Please upload both documents before saving a review.",
+      "Please upload both documents first.",
       "warning"
     );
-
     return false;
-
   }
 
-
   try {
+    const record = buildReviewRecord();
 
-    const reviewRecord =
-      buildReviewRecord();
+    // Save to history first
+    if (!saveReviewToHistory(record)) {
+      throw new Error("Unable to save Order History.");
+    }
 
-
+    // Save current session
     sessionStorage.setItem(
-
       CONFIG.REVIEW_STORAGE_KEY,
-
-      JSON.stringify(reviewRecord)
-
+      JSON.stringify(record)
     );
 
-
-    currentReview = reviewRecord;
-
+    currentReview = record;
     hasUnsavedChanges = false;
 
-
     showMessage(
-      "Review draft saved successfully in this browser session.",
+      "Review saved successfully! It is now available in Order History.",
       "success"
     );
 
-
-    console.log(
-      "Review draft saved:",
-      reviewRecord.verificationId
-    );
-
-
     return true;
-
   } catch (error) {
-
-    console.error(
-      "Unable to save review:",
-      error
-    );
-
+    console.error("Review save failed:", error);
 
     showMessage(
-      "Unable to save review draft. Please check browser storage settings.",
+      "Unable to save review. Please check browser storage.",
       "danger"
     );
 
-
     return false;
-
   }
-
 }
 
-
 /* ==========================================================
-   11. LOAD SAVED REVIEW DRAFT
+   12. RESTORE OLD / IMPORTED RECORDS
    ========================================================== */
 
+function convertRecordToFormData(record) {
+  const q = record.quotation || {};
+  const p = record.purchaseOrder || {};
 
-/**
- * Restore an existing review draft.
- *
- * @returns {boolean}
- */
+  return {
+    quoteNumber: q.quotationNumber || "",
+    quoteDate: q.quotationDate || "",
+    quoteCustomer: q.customerName || "",
+    quoteAddress: q.billingAddress || "",
+    quoteAttention: q.kindAttention || "",
+    quoteItems: q.materialDetails || "",
+    quoteTotal: q.totalValue || "",
+    quoteDiscount: q.discount || "",
+    quotePayment: q.paymentTerms || "",
+    quoteDelivery: q.deliveryTerms || "",
+    quoteFreight: q.freight || "",
+    quoteWarranty: q.warranty || "",
+    quoteInstallation: q.installation || "",
+    quoteConditions: q.otherConditions || "",
+
+    poNumber: p.poNumber || "",
+    poDate: p.poDate || "",
+    poCustomer: p.customerName || "",
+    poAddress: p.billingAddress || "",
+    poDeliveryAddress: p.deliveryAddress || "",
+    poItems: p.materialDetails || "",
+    poTotal: p.totalValue || "",
+    poDiscount: p.discount || "",
+    poPayment: p.paymentTerms || "",
+    poDelivery: p.deliveryTerms || "",
+    poFreight: p.freight || "",
+    poWarranty: p.warranty || "",
+    poInstallation: p.installation || "",
+    poConditions: p.otherConditions || "",
+
+    reviewerName: record.reviewerName || "",
+    reviewNotes: record.observations?.notes || "",
+    reviewStatus: record.reviewStatus || "Draft"
+  };
+}
 
 function loadSavedReviewDraft() {
-
   try {
+    const stored = sessionStorage.getItem(
+      CONFIG.REVIEW_STORAGE_KEY
+    );
 
-    const storedReview =
-      sessionStorage.getItem(
-        CONFIG.REVIEW_STORAGE_KEY
-      );
+    const record = safeJSONParse(stored);
 
-
-    const savedReview =
-      safeJSONParse(storedReview);
-
-
-    if (!savedReview) {
-
-      return false;
-
-    }
-
-
-    const currentId =
-      verificationIdField?.value || "";
-
-
-    /*
-     * Restore only when the saved draft belongs
-     * to the same verification session.
-     */
+    if (!record) return false;
 
     if (
-      savedReview.verificationId !== currentId
+      record.verificationId !==
+      verificationIdField?.value
     ) {
-
-      console.log(
-        "Saved draft belongs to another verification session."
-      );
-
       return false;
-
     }
 
+    restoreFormData(
+      record.rawFormData ||
+      convertRecordToFormData(record)
+    );
 
-    if (savedReview.rawFormData) {
-
-      restoreFormData(
-        savedReview.rawFormData
-      );
-
-    }
-
-
-    currentReview = savedReview;
-
+    currentReview = record;
     hasUnsavedChanges = false;
 
-
-    console.log(
-      "Saved review draft restored."
-    );
-
-
     return true;
-
   } catch (error) {
-
-    console.error(
-      "Unable to restore review:",
-      error
-    );
-
+    console.error("Restore failed:", error);
     return false;
-
   }
-
 }
 
-
 /* ==========================================================
-   12. DOWNLOAD REVIEW DATA
+   13. DOWNLOAD JSON
    ========================================================== */
 
-
-/**
- * Download the current review as JSON.
- */
-
-function downloadReviewData() {
-
+function downloadJSON() {
   if (!currentDocuments) {
-
-    showMessage(
-      "Please upload the quotation and purchase order first.",
-      "warning"
-    );
-
+    showMessage("Please upload documents first.", "warning");
     return;
-
   }
 
+  const record = buildReviewRecord();
 
-  try {
-
-    const reviewRecord =
-      buildReviewRecord();
-
-
-    const jsonData =
-      JSON.stringify(
-        reviewRecord,
-        null,
-        2
-      );
-
-
-    const blob =
-      new Blob(
-        [jsonData],
-        {
-          type: "application/json"
-        }
-      );
-
-
-    const downloadUrl =
-      URL.createObjectURL(blob);
-
-
-    const link =
-      document.createElement("a");
-
-
-    const safeVerificationId =
-      reviewRecord.verificationId.replace(
-        /[^a-zA-Z0-9-_]/g,
-        "_"
-      );
-
-
-    link.href = downloadUrl;
-
-    link.download =
-      `${CONFIG.DOWNLOAD_PREFIX}-${safeVerificationId}-${getDateString()}.json`;
-
-
-    document.body.appendChild(link);
-
-    link.click();
-
-    link.remove();
-
-
-    setTimeout(() => {
-
-      URL.revokeObjectURL(
-        downloadUrl
-      );
-
-    }, 1000);
-
-
-    showMessage(
-      "Review data downloaded successfully. This file is an unverified draft, not a dispatch authorization.",
-      "success"
-    );
-
-
-    console.log(
-      "Review data downloaded."
-    );
-
-  } catch (error) {
-
-    console.error(
-      "Download failed:",
-      error
-    );
-
-
-    showMessage(
-      "Unable to download review data.",
-      "danger"
-    );
-
-  }
-
-}
-
-
-/* ==========================================================
-   13. TRACK UNSAVED CHANGES
-   ========================================================== */
-
-
-/**
- * Mark the form as modified.
- */
-
-function markUnsavedChanges() {
-
-  if (isInitializing) return;
-
-  hasUnsavedChanges = true;
-
-}
-
-
-/**
- * Attach change tracking to the review form.
- */
-
-function initializeChangeTracking() {
-
-  if (!reviewForm) return;
-
-
-  reviewForm.addEventListener(
-    "input",
-    markUnsavedChanges
+  const blob = new Blob(
+    [JSON.stringify(record, null, 2)],
+    { type: "application/json" }
   );
 
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
 
-  reviewForm.addEventListener(
-    "change",
-    markUnsavedChanges
+  const safeId = record.verificationId.replace(
+    /[^a-zA-Z0-9-_]/g,
+    "_"
   );
 
-}
+  link.href = url;
+  link.download =
+    `${CONFIG.DOWNLOAD_PREFIX}-${safeId}-${getDateString()}.json`;
 
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
 
-/* ==========================================================
-   14. PREVENT ACCIDENTAL NAVIGATION
-   ========================================================== */
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-window.addEventListener(
-  "beforeunload",
-  (event) => {
-
-    if (!hasUnsavedChanges) return;
-
-    event.preventDefault();
-
-    event.returnValue = "";
-
-  }
-);
-
-
-/* ==========================================================
-   15. PREVENT DEFAULT FORM SUBMISSION
-   ========================================================== */
-
-if (reviewForm) {
-
-  reviewForm.addEventListener(
-    "submit",
-    (event) => {
-
-      event.preventDefault();
-
-    }
+  showMessage(
+    "JSON downloaded. This is an unverified review.",
+    "success"
   );
-
-}
-
-
-/* ==========================================================
-   16. BUTTON EVENT HANDLERS
-   ========================================================== */
-
-if (saveReviewButton) {
-
-  saveReviewButton.addEventListener(
-    "click",
-    () => {
-
-      saveReviewDraft();
-
-    }
-  );
-
-}
-
-
-if (downloadReviewButton) {
-
-  downloadReviewButton.addEventListener(
-    "click",
-    () => {
-
-      downloadReviewData();
-
-    }
-  );
-
-}
-
-
-/* ==========================================================
-   17. INITIALIZE APPLICATION
-   ========================================================== */
-
-
-/**
- * Initialize the document review application.
- */
-
-function initializeReviewApplication() {
-
-  console.log(
-    "Initializing ISTOS Order Verification Review..."
-  );
-
-
-  if (!reviewForm) {
-
-    console.error(
-      "Review form not found."
-    );
-
-    return;
-
-  }
-
-
-  /*
-   * Load uploaded document metadata.
-   */
-
-  currentDocuments =
-    loadDocumentMetadata();
-
-
-  /*
-   * Populate verification session fields.
-   */
-
-  populateVerificationSession(
-    currentDocuments
-  );
-
-
-  /*
-   * Restore saved review draft.
-   */
-
-  const restored =
-    loadSavedReviewDraft();
-
-
-  /*
-   * Initialize change tracking.
-   */
-
-  initializeChangeTracking();
-
-
-  /*
-   * Mark initialization complete.
-   */
-
-  isInitializing = false;
-
-  hasUnsavedChanges = false;
-
-
-  /*
-   * Display appropriate message.
-   */
-
-  if (!currentDocuments) {
-
-    showMessage(
-      "No valid upload session was found. Please return to the Upload Documents page and select both PDFs.",
-      "warning"
-    );
-
-  } else if (restored) {
-
-    showMessage(
-      "Your previously saved review draft has been restored.",
-      "info"
-    );
-
-  }
-
-
-  console.log(
-    "ISTOS Review Application Initialized."
-  );
-
-}
-
-
-/* ==========================================================
-   18. START APPLICATION
-   ========================================================== */
-
-if (document.readyState === "loading") {
-
-  document.addEventListener(
-    "DOMContentLoaded",
-    initializeReviewApplication
-  );
-
-} else {
-
-  initializeReviewApplication();
-
 }
 
 /* ==========================================================
-   ISTOS MEDICAL
-   PDF REVIEW REPORT GENERATOR
-   Version 1.1
+   14. PDF REPORT GENERATOR
    ========================================================== */
 
 function downloadReviewPDF() {
-
   if (!currentDocuments) {
-
     showMessage(
-      "Please upload quotation and PO documents first.",
+      "Please upload documents first.",
       "warning"
     );
-
     return;
   }
 
   const review = buildReviewRecord();
+  const q = review.quotation;
+  const p = review.purchaseOrder;
 
-  // Escape user-entered text before inserting into HTML.
-  function escapeHTML(value) {
+  const rows = [
+    ["Document Number", q.quotationNumber, p.poNumber],
+    ["Document Date", q.quotationDate, p.poDate],
+    ["Customer", q.customerName, p.customerName],
+    ["Billing Address", q.billingAddress, p.billingAddress],
+    ["Kind Attention / Delivery Address",
+      q.kindAttention, p.deliveryAddress],
+    ["Equipment / Materials",
+      q.materialDetails, p.materialDetails],
+    ["Total Value Including GST",
+      q.totalValue, p.totalValue],
+    ["Discount", q.discount, p.discount],
+    ["Payment Terms", q.paymentTerms, p.paymentTerms],
+    ["Delivery Terms", q.deliveryTerms, p.deliveryTerms],
+    ["Freight", q.freight, p.freight],
+    ["Warranty", q.warranty, p.warranty],
+    ["Installation & Training",
+      q.installation, p.installation],
+    ["Other Conditions",
+      q.otherConditions, p.otherConditions]
+  ];
 
-    return String(value ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+  const tableRows = rows.map(([label, quote, po]) => `
+    <tr>
+      <th>${escapeHTML(label)}</th>
+      <td>${displayValue(quote)}</td>
+      <td>${displayValue(po)}</td>
+    </tr>
+  `).join("");
 
-  }
-
-  function display(value) {
-
-    const text = String(value ?? "").trim();
-
-    return escapeHTML(text || "Not specified");
-
-  }
-
-  function row(label, quotation, purchaseOrder) {
-
-    return `
-      <tr>
-        <th>${escapeHTML(label)}</th>
-        <td>${display(quotation)}</td>
-        <td>${display(purchaseOrder)}</td>
-      </tr>
-    `;
-
-  }
-
-  const quote = review.quotation;
-  const po = review.purchaseOrder;
-
-  const reportHTML = `
+  const html = `
     <!DOCTYPE html>
     <html lang="en">
-
     <head>
-
       <meta charset="UTF-8">
-
-      <title>ISTOS Order Verification Report</title>
+      <title>ISTOS Order Review</title>
 
       <style>
-
         @page {
           size: A4;
           margin: 15mm;
@@ -1242,15 +604,15 @@ function downloadReviewPDF() {
 
         body {
           font-family: Arial, sans-serif;
-          color: #243047;
           font-size: 11px;
+          color: #243047;
           line-height: 1.5;
         }
 
         .header {
           border-bottom: 3px solid #7042a5;
           padding-bottom: 15px;
-          margin-bottom: 22px;
+          margin-bottom: 20px;
         }
 
         .company {
@@ -1261,20 +623,17 @@ function downloadReviewPDF() {
 
         .subtitle {
           color: #65738a;
-          font-size: 12px;
-        }
-
-        h2 {
-          font-size: 15px;
-          color: #17233b;
-          margin-top: 25px;
         }
 
         .meta {
           background: #f5f1fa;
-          padding: 15px;
-          border-radius: 6px;
+          padding: 14px;
           margin-bottom: 20px;
+        }
+
+        h2 {
+          font-size: 15px;
+          margin-top: 25px;
         }
 
         table {
@@ -1288,8 +647,8 @@ function downloadReviewPDF() {
           padding: 9px;
           text-align: left;
           vertical-align: top;
-          overflow-wrap: anywhere;
           white-space: pre-wrap;
+          overflow-wrap: anywhere;
         }
 
         thead th {
@@ -1298,23 +657,27 @@ function downloadReviewPDF() {
         }
 
         tbody th {
-          width: 22%;
           background: #f4f2f8;
+          width: 22%;
+        }
+
+        tr {
+          break-inside: avoid;
         }
 
         .notes {
-          padding: 15px;
           background: #fff9e9;
+          padding: 15px;
           border: 1px solid #ead9a5;
           white-space: pre-wrap;
           overflow-wrap: anywhere;
         }
 
         .warning {
-          margin-top: 25px;
-          padding: 12px;
           border: 1px solid #dc2626;
           color: #991b1b;
+          padding: 15px;
+          margin-top: 25px;
           font-weight: bold;
         }
 
@@ -1323,244 +686,196 @@ function downloadReviewPDF() {
           font-size: 10px;
           color: #65738a;
         }
-
-        tr {
-          break-inside: avoid;
-        }
-
-        @media screen {
-          body {
-            max-width: 900px;
-            margin: 30px auto;
-          }
-        }
-
       </style>
-
     </head>
 
     <body>
-
       <div class="header">
-
         <div class="company">
           ISTOS MEDICAL PRIVATE LIMITED
         </div>
-
         <div class="subtitle">
-          Quotation vs Purchase Order Verification Report
+          Quotation vs Purchase Order Review Report
         </div>
-
       </div>
 
       <div class="meta">
-
         <strong>Verification ID:</strong>
-        ${display(review.verificationId)}
-
+        ${displayValue(review.verificationId)}
         <br>
-
         <strong>Reviewed By:</strong>
-        ${display(review.reviewerName)}
-
+        ${displayValue(review.reviewerName)}
         <br>
-
         <strong>Review Status:</strong>
-        ${display(review.reviewStatus)}
-
+        ${displayValue(review.reviewStatus)}
         <br>
-
         <strong>Generated On:</strong>
-        ${display(new Date().toLocaleString("en-IN"))}
-
+        ${displayValue(new Date().toLocaleString("en-IN"))}
       </div>
 
-      <h2>1. Document Comparison</h2>
+      <h2>1. Document Review</h2>
 
       <table>
-
         <thead>
-
           <tr>
             <th>Parameter</th>
             <th>ISTOS Quotation</th>
             <th>Customer PO / WO</th>
           </tr>
-
         </thead>
-
-        <tbody>
-
-          ${row(
-            "Document Number",
-            quote.quotationNumber,
-            po.poNumber
-          )}
-
-          ${row(
-            "Document Date",
-            quote.quotationDate,
-            po.poDate
-          )}
-
-          ${row(
-            "Customer",
-            quote.customerName,
-            po.customerName
-          )}
-
-          ${row(
-            "Billing Address",
-            quote.billingAddress,
-            po.billingAddress
-          )}
-
-          ${row(
-            "Kind Attention / Delivery Address",
-            quote.kindAttention,
-            po.deliveryAddress
-          )}
-
-          ${row(
-            "Equipment / Materials",
-            quote.materialDetails,
-            po.materialDetails
-          )}
-
-          ${row(
-            "Total Value Including GST",
-            quote.totalValue,
-            po.totalValue
-          )}
-
-          ${row(
-            "Discount",
-            quote.discount,
-            po.discount
-          )}
-
-          ${row(
-            "Payment Terms",
-            quote.paymentTerms,
-            po.paymentTerms
-          )}
-
-          ${row(
-            "Delivery Terms",
-            quote.deliveryTerms,
-            po.deliveryTerms
-          )}
-
-          ${row(
-            "Freight",
-            quote.freight,
-            po.freight
-          )}
-
-          ${row(
-            "Warranty",
-            quote.warranty,
-            po.warranty
-          )}
-
-          ${row(
-            "Installation & Training",
-            quote.installation,
-            po.installation
-          )}
-
-          ${row(
-            "Other Conditions",
-            quote.otherConditions,
-            po.otherConditions
-          )}
-
-        </tbody>
-
+        <tbody>${tableRows}</tbody>
       </table>
 
       <h2>2. Reviewer Observations</h2>
 
       <div class="notes">
-        ${display(review.observations.notes)}
+        ${displayValue(review.observations.notes)}
       </div>
 
       <h2>3. Approval Status</h2>
 
-      <p>
-        <strong>Approval:</strong> NOT APPROVED
-      </p>
-
-      <p>
-        <strong>Dispatch Authorized:</strong> NO
-      </p>
+      <p><strong>Approval:</strong> NOT APPROVED</p>
+      <p><strong>Dispatch Authorized:</strong> NO</p>
 
       <div class="warning">
-
-        INTERNAL REVIEW DRAFT ONLY
-
-        <br>
-
+        INTERNAL REVIEW DRAFT ONLY.
         This document does not authorize dispatch.
-
-        Commercial differences must be reviewed
-        and approved by authorized ISTOS personnel.
-
+        Commercial variations require approval.
       </div>
 
       <div class="footer">
-
-        ISTOS MEDICAL PRIVATE LIMITED
-
-        <br>
-
-        Generated from the ISTOS Order Verification System.
-
+        ISTOS MEDICAL PRIVATE LIMITED<br>
+        Generated from ISTOS Order Verification System.
       </div>
-
     </body>
-
     </html>
   `;
 
-  // Open a temporary report window for printing.
   const printWindow = window.open("", "_blank");
 
   if (!printWindow) {
-
     showMessage(
-      "Please allow pop-ups to generate the PDF report.",
+      "Please allow pop-ups to print the PDF report.",
       "warning"
     );
-
     return;
   }
 
   printWindow.document.open();
-  printWindow.document.write(reportHTML);
+  printWindow.document.write(html);
   printWindow.document.close();
 
-  printWindow.addEventListener("load", () => {
-
-    printWindow.focus();
-    printWindow.print();
-
-  }, { once: true });
-
+  printWindow.addEventListener(
+    "load",
+    () => {
+      printWindow.focus();
+      printWindow.print();
+    },
+    { once: true }
+  );
 }
 
 /* ==========================================================
-   PDF DOWNLOAD BUTTON
+   15. UNSAVED CHANGES
    ========================================================== */
 
-const downloadPDFButton =
-  document.getElementById("downloadPDFButton");
+function markUnsavedChanges() {
+  if (!isInitializing) {
+    hasUnsavedChanges = true;
+  }
+}
 
-if (downloadPDFButton) {
+function initializeChangeTracking() {
+  if (!reviewForm) return;
 
-  downloadPDFButton.addEventListener(
-    "click",
-    downloadReviewPDF
+  reviewForm.addEventListener(
+    "input",
+    markUnsavedChanges
   );
 
+  reviewForm.addEventListener(
+    "change",
+    markUnsavedChanges
+  );
+}
+
+window.addEventListener("beforeunload", (event) => {
+  if (!hasUnsavedChanges) return;
+
+  event.preventDefault();
+  event.returnValue = "";
+});
+
+/* ==========================================================
+   16. BUTTON EVENTS
+   ========================================================== */
+
+reviewForm?.addEventListener("submit", (event) => {
+  event.preventDefault();
+});
+
+saveReviewButton?.addEventListener(
+  "click",
+  saveReviewDraft
+);
+
+downloadReviewButton?.addEventListener(
+  "click",
+  downloadJSON
+);
+
+downloadPDFButton?.addEventListener(
+  "click",
+  downloadReviewPDF
+);
+
+/* ==========================================================
+   17. INITIALIZE APPLICATION
+   ========================================================== */
+
+function initializeReviewApplication() {
+  if (!reviewForm) {
+    console.error("Review form not found.");
+    return;
+  }
+
+  currentDocuments = loadDocumentMetadata();
+
+  populateVerificationSession(currentDocuments);
+
+  const restored = loadSavedReviewDraft();
+
+  initializeChangeTracking();
+
+  isInitializing = false;
+  hasUnsavedChanges = false;
+
+  if (!currentDocuments) {
+    showMessage(
+      "No upload session found. Please upload both PDFs.",
+      "warning"
+    );
+  } else if (restored) {
+    showMessage(
+      "Previously saved review restored successfully.",
+      "info"
+    );
+  }
+
+  console.log(
+    "ISTOS Order Verification v1.2 initialized."
+  );
+}
+
+/* ==========================================================
+   18. START
+   ========================================================== */
+
+if (document.readyState === "loading") {
+  document.addEventListener(
+    "DOMContentLoaded",
+    initializeReviewApplication
+  );
+} else {
+  initializeReviewApplication();
 }
